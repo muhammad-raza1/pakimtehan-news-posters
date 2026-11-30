@@ -92,6 +92,27 @@ dashboard and Instagram posting live in a Cloudflare Worker (free, always on, no
 - Long-lived token lasts 60 days; the Worker cron refreshes it automatically every ~50 days.
 - Captions: max 2,200 characters, **max 30 hashtags** (5–10 recommended).
 
+### 2.5 Update 2026-11-30: decisions after review
+
+- **Production now:** keep the current HTML/Playwright renderer, GitHub Actions, Worker/D1 and the 10-hour cleanup. Add **only Instagram
+  auto-posting** for TPF (official Instagram API with Instagram Login, $0, Development mode + Instagram Tester). No n8n, no Render.
+- Password-login bots (what the Grok bot most likely does: a browser logged in with the client's password) break Meta's rules and
+  risk an account lock, especially from GitHub's data-centre IPs. Not used.
+- **Future visual editor (client edits designs himself, no code):** this branch holds a **renderer adapter** so a design tool can be
+  swapped in by config without touching the rest of the pipeline:
+  `render(story, template_id) -> PNG`, `renderer: html | canva | opendesign | penpot` (HTML stays the automatic fallback).
+
+| Option | Licence / cost | Editor for a non-coder | Fill-by-API | Headless render in GitHub Actions | Risk |
+|---|---|---|---|---|---|
+| **OpenDesign** (clawnify) | MIT, $0. Runs on **Cloudflare Workers + D1 + R2** (our stack) | Canva-like (Fabric.js): templates, fonts, images, "shrink to fit" text | **Yes, built in:** `GET /api/designs/:id/fields`, `POST /api/designs/:id/fill` | Browser-side only, so Playwright opens the design and exports a 2× PNG (we already run Chromium) | Young project (~150 stars). We fork it into our own repo so it can't disappear. Editor login must be added |
+| **Penpot** | MPL-2.0. Cloud "Professional" plan free (8 members, 10 GB) or self-host | Figma-like, mature, larger learning curve than Canva | Not built in: text must be changed through the RPC `update-file` changes (undocumented format) | Penpot's own exporter (headless Chromium). Needs a session cookie (bot account login), not an access token | Most mature tool, but the most adapter work |
+| Canva Free + Canva MCP | $0, proprietary | Canva itself | Via an AI agent only | Agent run (slow, non-deterministic) | Not suited for hourly runs |
+| Canva Pro + Connect Autofill | Canva Pro fee | Canva itself | Yes (brand templates) | Canva exports (500/day) | Paid |
+| Polotno, Doory | Polotno is proprietary and paid. Doory has 0 stars and an attribution licence | — | — | — | Rejected |
+
+**Recommendation for the future editor:** spike **OpenDesign first** (closest to Canva for the client, fill API already exists,
+hosts free on our Cloudflare account). Penpot is the fallback if OpenDesign proves too immature.
+
 ## 3. Proposed process (end to end)
 
 ```
