@@ -9,3 +9,5 @@ API_TOKEN=
 UNSPLASH_ACCESS_KEY=
 PEXELS_API_KEY=
 PIXABAY_API_KEY=
+# Hours a pipeline poster is kept before lazy deletion (default 10; 0 = keep forever).
+POSTER_TTL_HOURS=10

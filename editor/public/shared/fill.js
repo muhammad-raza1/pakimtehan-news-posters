@@ -36,9 +36,14 @@ export const FIELDS = [
 //   highlightFill / highlightBg   colours for the story's `highlight` phrase inside the bound text
 //   photoGrayscale / photoContrast  filters for a photo frame (contrast -1..1, 0 = none)
 //   photoFocusX / photoFocusY       0..1 crop focus for a photo frame (0.5 = centre)
+//   showIf / hideIf  story field key: show the element only if that field has a value / hide it if it has one
+//                    (e.g. a bullet shape with showIf "key_point_2", a summary with hideIf "key_point_1")
+//   flowBelow / flowGap / flowMode  stack under another layer (by layer name) after the story is filled:
+//                    top = that layer's bottom + flowGap ('below', default) or its top + flowGap ('top', e.g. a
+//                    bullet next to its text). A hidden layer gives up its place (the next one moves up).
 //   bgFill / bgPadX / bgPadY / bgRadius  "pill" behind a text: a padded box hugging the text (drawn by syncPills)
 export const CUSTOM_PROPS = [
-  'field', 'name', 'prefix', 'suffix', 'designFontSize', 'minFontSize', 'maxHeight', 'textCase', 'hideIfEmpty',
+  'field', 'name', 'showIf', 'hideIf', 'flowBelow', 'flowGap', 'flowMode', 'prefix', 'suffix', 'designFontSize', 'minFontSize', 'maxHeight', 'textCase', 'hideIfEmpty',
   'highlightFill', 'highlightBg', 'bgFill', 'bgPadX', 'bgPadY', 'bgRadius', 'photoGrayscale', 'photoContrast', 'photoFocusX', 'photoFocusY',
   'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'visible',
 ];
@@ -51,7 +56,8 @@ export function storyValues(s = {}) {
   const stat = s.stat && typeof s.stat === 'object' ? s.stat : {};
   const v = {
     headline: s.headline, kicker: s.breaking ? (s.kicker || 'Breaking') : s.kicker, summary: s.summary,
-    category: clean(s.category).replace(/-/g, ' '), date: s.date, source: s.source, credit: s.credit,
+    category: clean(s.category).replace(/-/g, ' '), date: s.date, source: s.source,
+    credit: (s.image || s.photo) ? s.credit : '', // no photo on the poster -> no photo credit
     quote: s.quote, speaker: s.speaker, stat_value: s.stat_value ?? stat.value, stat_label: s.stat_label ?? stat.label,
     key_point_1: pts[0], key_point_2: pts[1], key_point_3: pts[2], photo: s.image || s.photo, highlight: s.highlight,
   };
@@ -155,6 +161,7 @@ export async function applyStory(canvas, story, fabric) {
   const missing = [], errors = [];
   await ensureFonts(canvas, fabric);
   for (const o of [...canvas.getObjects()]) {
+    if ((o.showIf && !v[o.showIf]) || (o.hideIf && v[o.hideIf])) { o.set('visible', false); continue; }
     if (!o.field) continue;
     const val = v[o.field] || '';
     if (isFrame(o)) {
@@ -168,10 +175,33 @@ export async function applyStory(canvas, story, fabric) {
     if (o.field === 'headline' || o.field === 'quote') setHighlight(o, caseOf(v.highlight, o.textCase));
     if (o.type !== 'text' && o.type !== 'i-text') fitText(o);
   }
+  applyFlow(canvas);
   syncPills(canvas, fabric);
   canvas.requestRenderAll?.();
   canvas.renderAll();
   return { missing, errors };
+}
+
+/** Move layers with `flowBelow` under (or level with) the named layer, so text stacks like an HTML column. */
+export function applyFlow(canvas) {
+  const objs = canvas.getObjects();
+  const byName = new Map(objs.filter((o) => o.name && !o._pill && !o._filledFrom).map((o) => [o.name, o]));
+  const done = new Set();
+  const place = (o, depth) => {
+    if (done.has(o) || depth > 30) return;
+    done.add(o);
+    const t = byName.get(o.flowBelow);
+    if (!t || t === o) return;
+    if (t.flowBelow) place(t, depth + 1);
+    const gap = Number(o.flowGap) || 0;
+    const r = t.getBoundingRect();
+    let y;
+    if (o.flowMode === 'top') y = r.top + gap;
+    else y = t.visible ? r.top + r.height + gap : r.top;
+    o.set('top', Math.round(y));
+    o.setCoords();
+  };
+  objs.forEach((o) => o.flowBelow && place(o, 0));
 }
 
 /**

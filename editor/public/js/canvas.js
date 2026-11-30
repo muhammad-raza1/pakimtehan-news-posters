@@ -30,7 +30,7 @@ export function createCanvas(el) {
 function fitScale() {
   const st = $('#stage');
   if (!st || !st.clientWidth) return app.zoom;
-  return Math.max(0.1, Math.min((st.clientWidth - 48) / W, (st.clientHeight - 48) / H));
+  return Math.max(0.1, Math.min((st.clientWidth - 48) / W, (st.clientHeight - 48 - 60) / H));
 }
 export function applyZoom() {
   const c = app.canvas;

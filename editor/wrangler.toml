@@ -15,7 +15,7 @@ compatibility_date = "2026-09-28" # newest the local workerd (wrangler 4.136) su
 [assets]
 directory = "public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/uploads/*"]
+run_worker_first = ["/api/*", "/uploads/*", "/posters/*"]
 
 [[d1_databases]]
 binding = "DB"
@@ -30,3 +30,7 @@ bucket_name = "tpf-editor-uploads"
 [[rules]]
 type = "Text"
 globs = ["**/*.sql"]
+
+[vars]
+# Posters are deleted this many hours after creation (lazy cleanup on list). 0 = keep forever.
+POSTER_TTL_HOURS = "10"

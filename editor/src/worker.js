@@ -22,6 +22,12 @@ const ALNUM = 'abcdefghijklmnopqrstuvwxyz0123456789'; // 36 chars
 const UPLOAD_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const UPLOAD_KEY = /^u\/\d{8}\/[a-f0-9]{32}\.(png|jpg|webp|gif)$/;
 const SAFE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif']);
+const MAX_POSTER_IMAGE = 3 * 1024 * 1024; // decoded JPEG bytes
+const MAX_POSTER_STORY = 200 * 1024;
+const MAX_POSTER_BODY = 5 * 1024 * 1024; // base64 inflates the JPEG by 4/3
+const POSTER_ID = /^p_[a-z0-9]{10}$/;
+const JPEG_PREFIX = 'data:image/jpeg;base64,';
+const ENGINES = new Set(['editor', 'html']);
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -131,8 +137,8 @@ async function readCapped(source, max, truncate = false) {
   return out;
 }
 
-async function readJson(request) {
-  const bytes = await readCapped(request, MAX_BODY);
+async function readJson(request, max = MAX_BODY) {
+  const bytes = await readCapped(request, max);
   try {
     return JSON.parse(dec.decode(bytes) || 'null');
   } catch {
@@ -215,14 +221,14 @@ async function initDb(env) {
   }
 }
 
-function newId() {
+function newId(prefix = 't') {
   const out = [];
   const buf = new Uint8Array(32);
   while (out.length < 10) {
     crypto.getRandomValues(buf);
     for (const b of buf) if (b < 252 && out.length < 10) out.push(ALNUM[b % 36]); // 252 = 36 * 7, no bias
   }
-  return `t_${out.join('')}`;
+  return `${prefix}_${out.join('')}`;
 }
 
 function insertStmt(env, id, rec, now) {
@@ -565,6 +571,145 @@ async function photoDownload(request, env) {
   return json({ ok: true });
 }
 
+// ---------- posters (pipeline news posters; kept POSTER_TTL_HOURS, default 10, 0 = forever)
+function posterTtlMs(env) {
+  const raw = env.POSTER_TTL_HOURS;
+  const h = raw === undefined || raw === '' ? 10 : Number(raw);
+  return Number.isFinite(h) && h >= 0 ? h * 3600e3 : 10 * 3600e3;
+}
+
+function posterCutoff(env) {
+  const ttl = posterTtlMs(env);
+  return ttl > 0 ? new Date(Date.now() - ttl).toISOString() : null;
+}
+
+const isExpired = (row, env) => {
+  const cutoff = posterCutoff(env);
+  return cutoff !== null && row.created_at < cutoff;
+};
+
+const clean = (v, max = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+async function r2DeleteKeys(env, keys) {
+  for (let i = 0; i < keys.length; i += 500) await env.UPLOADS.delete(keys.slice(i, i + 500));
+}
+
+/** Lazy TTL cleanup: R2 objects first, then rows, so a row never points at a missing object. */
+async function purgeExpired(env) {
+  const cutoff = posterCutoff(env);
+  if (!cutoff) return 0;
+  const { results } = await env.DB.prepare('SELECT file_key FROM posters WHERE created_at < ?').bind(cutoff).all();
+  if (!results.length) return 0;
+  await r2DeleteKeys(env, results.map((r) => r.file_key));
+  await env.DB.prepare('DELETE FROM posters WHERE created_at < ?').bind(cutoff).run();
+  return results.length;
+}
+
+function decodePosterImage(v) {
+  if (typeof v !== 'string' || !v.startsWith(JPEG_PREFIX)) fail(400, 'image must be a data:image/jpeg;base64 URL');
+  const b64 = v.slice(JPEG_PREFIX.length);
+  if (b64.length > Math.ceil(MAX_POSTER_IMAGE / 3) * 4) fail(413, 'image is larger than 3 MB');
+  if (b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) fail(400, 'image is not valid base64');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (bytes.length > MAX_POSTER_IMAGE) fail(413, 'image is larger than 3 MB');
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) fail(415, 'image bytes are not a JPEG');
+  return bytes;
+}
+
+const posterSummary = (r) => ({
+  id: r.id, headline: r.headline, kicker: r.kicker, category: r.category, source: r.source, date: r.date,
+  template_id: r.template_id, template_name: r.template_name, engine: r.engine, size: r.size,
+  created_at: r.created_at, url: `/posters/${r.id}.jpg`,
+});
+
+/** Row for a valid, unexpired poster id, else null. */
+async function livePoster(env, id) {
+  if (!POSTER_ID.test(id)) return null;
+  const r = await env.DB.prepare('SELECT * FROM posters WHERE id = ?').bind(id).first();
+  if (!r || isExpired(r, env)) return null;
+  return r;
+}
+
+async function createPoster(request, env) {
+  const b = await readJson(request, MAX_POSTER_BODY);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) fail(400, 'Body must be a JSON object');
+  const story = b.story;
+  if (!story || typeof story !== 'object' || Array.isArray(story)) fail(400, 'story must be an object');
+  const storyJson = JSON.stringify(story);
+  if (enc.encode(storyJson).length > MAX_POSTER_STORY) fail(413, 'story is larger than 200 KB');
+  const engine = b.engine === undefined ? 'editor' : b.engine;
+  if (!ENGINES.has(engine)) fail(400, "engine must be 'editor' or 'html'");
+  const bytes = decodePosterImage(b.image);
+
+  const id = newId('p');
+  const key = `posters/${id}.jpg`;
+  await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  try {
+    await env.DB.prepare(
+      `INSERT INTO posters (id, headline, kicker, category, source, date, story, template_id, template_name,
+         engine, file_key, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id, clean(story.headline), clean(story.kicker), clean(story.category), clean(story.source), clean(story.date),
+      storyJson, clean(b.template_id, 64), clean(b.template_name, 120), engine, key, bytes.byteLength,
+      new Date().toISOString(),
+    ).run();
+  } catch (e) {
+    await env.UPLOADS.delete(key).catch(() => {});
+    throw e;
+  }
+  return json({ id, url: `/posters/${id}.jpg` });
+}
+
+async function listPosters(url, env) {
+  await purgeExpired(env);
+  let limit = Number(url.searchParams.get('limit') || 100);
+  if (!Number.isInteger(limit) || limit < 1) limit = 100;
+  limit = Math.min(limit, 500);
+  const { results } = await env.DB.prepare(
+    `SELECT id, headline, kicker, category, source, date, template_id, template_name, engine, size, created_at
+       FROM posters ORDER BY created_at DESC LIMIT ?`,
+  ).bind(limit).all();
+  return json(results.map(posterSummary));
+}
+
+async function getPoster(env, id) {
+  const r = await livePoster(env, id);
+  if (!r) fail(404, 'Poster not found');
+  return json({ ...posterSummary(r), story: parseMetaCol(r.story) });
+}
+
+async function deletePoster(env, id) {
+  const r = POSTER_ID.test(id) ? await env.DB.prepare('SELECT file_key FROM posters WHERE id = ?').bind(id).first() : null;
+  if (!r) fail(404, 'Poster not found');
+  await env.UPLOADS.delete(r.file_key);
+  await env.DB.prepare('DELETE FROM posters WHERE id = ?').bind(id).run();
+  return json({ ok: true });
+}
+
+/** Clear all: every R2 object under posters/ (including orphans), then all rows. */
+async function deleteAllPosters(env) {
+  let cursor;
+  do {
+    const page = await env.UPLOADS.list({ prefix: 'posters/', cursor, limit: 500 });
+    await r2DeleteKeys(env, page.objects.map((o) => o.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  const res = await env.DB.prepare('DELETE FROM posters').run();
+  return json({ ok: true, deleted: res.meta?.changes ?? 0 });
+}
+
+async function posterImage(env, id) {
+  const r = await livePoster(env, id);
+  if (!r) fail(404, 'Not found');
+  const obj = await env.UPLOADS.get(r.file_key);
+  if (!obj) fail(404, 'Not found');
+  return new Response(obj.body, {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
 // ---------- auth handlers
 async function login(request, env, url) {
   const b = await readJson(request);
@@ -590,6 +735,19 @@ async function route(request, env, url) {
   }
   if (p === '/api/export') { only(request, 'GET'); return exportTemplates(env); }
   if (p === '/api/uploads') { only(request, 'POST'); return upload(request, env); }
+  if (p === '/api/posters') {
+    if (request.method === 'GET') return listPosters(url, env);
+    if (request.method === 'POST') return createPoster(request, env);
+    if (request.method === 'DELETE') return deleteAllPosters(env);
+    fail(405, 'Method not allowed');
+  }
+  if ((m = /^\/api\/posters\/([^/]+)$/.exec(p))) {
+    const id = decodeURIComponent(m[1]);
+    if (request.method === 'GET') return getPoster(env, id);
+    if (request.method === 'DELETE') return deletePoster(env, id);
+    fail(405, 'Method not allowed');
+  }
+  if ((m = /^\/posters\/([^/]+)\.jpg$/.exec(p))) { only(request, 'GET'); return posterImage(env, decodeURIComponent(m[1])); }
   if (p === '/api/photos') { only(request, 'GET'); return photoSearch(url, env); }
   if (p === '/api/photos/download') { only(request, 'POST'); return photoDownload(request, env); }
   if (p === '/api/article-image') { only(request, 'GET'); return articleImage(url); }
@@ -628,7 +786,8 @@ async function handle(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/uploads/')) {
+    const p = url.pathname;
+    if (!p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/posters/')) {
       return env.ASSETS.fetch(request);
     }
     try {

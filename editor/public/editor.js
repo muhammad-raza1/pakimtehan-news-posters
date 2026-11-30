@@ -1,9 +1,10 @@
-// TPF editor entry point: boot, login, toolbar, keyboard shortcuts, save. Feature logic lives in public/js/*.js.
-import { app, $, $$, FIELDS, fabric, toast, families, serialize } from './js/core.js';
+// TPF Studio entry point: boot, login, section switch, Insert menus, toolbar, shortcuts, save.
+// Feature logic lives in public/js/*.js.
+import { app, $, $$, FIELDS, fabric, toast, serialize } from './js/core.js';
 import { api } from './js/api.js';
 import {
   createCanvas, zoomBy, fitZoom, applyZoom, addText, addFrame, addRect, addLine, addGradient, addLogo, addImageUrl,
-  duplicateSelected, deleteSelected, nudge, undo, redo, makeThumb, setBackground, markSaved, resetHistory, loadJSON, snapshot,
+  duplicateSelected, deleteSelected, nudge, undo, redo, makeThumb, markSaved, resetHistory, loadJSON, snapshot,
   flushHistory, moveLayer,
 } from './js/canvas.js';
 import { renderProps, initProps } from './js/props.js';
@@ -11,21 +12,37 @@ import { renderLayers, initLayers } from './js/layers.js';
 import { refreshLibrary, initLibrary, newTemplate, guardDirty, syncSettings, openTemplate } from './js/library.js';
 import { initPhotos } from './js/photos.js';
 import { initPreview, renderPreview } from './js/preview.js';
+import { openMenu, closeMenu, menuOpenFor, closeModal, confirmDialog } from './js/modal.js';
+import { initPosters, loadPosters, showPosters, closeLightbox } from './js/posters.js';
 
 let booted = false;
 let saving = false;
+let section = 'templates';
 
 // ---------- header / dirty state ----------
 function header() {
   const d = $('#dirty');
-  d.textContent = app.dirty ? 'Unsaved changes' : 'Saved';
+  d.textContent = app.dirty ? 'Unsaved changes' : 'All changes saved';
   d.className = app.dirty ? 'dirty on' : 'dirty';
   $('#btnSave').classList.toggle('primary', app.dirty);
-  document.title = `${app.dirty ? '* ' : ''}${app.tpl.name || 'Untitled'} | TPF editor`;
+  $('#tplTitle').textContent = app.tpl.name || 'Untitled';
+  document.title = `${app.dirty ? '* ' : ''}${app.tpl.name || 'Untitled'} | TPF Studio`;
+}
+
+// ---------- sections ----------
+function showSection(name) {
+  section = name;
+  $('#secTemplates').hidden = name !== 'templates';
+  $('#secPosters').hidden = name !== 'posters';
+  $$('#sections [data-section]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.section === name)));
+  showPosters(name === 'posters');
+  if (name === 'templates' && !$('#editView').hidden) fitZoom();
 }
 
 // ---------- login ----------
 function showLogin() {
+  closeModal();
+  closeLightbox();
   $('#login').hidden = false;
   $('#loginPw').focus();
 }
@@ -38,6 +55,7 @@ async function onLoggedIn() {
     await newTemplate();
   }
   await refreshLibrary();
+  loadPosters({ quiet: true });
 }
 
 async function login(e) {
@@ -52,8 +70,10 @@ async function login(e) {
 }
 
 async function logout() {
-  if (!guardDirty()) return;
+  closeMenu();
+  if (!(await guardDirty())) return;
   try { await api('/api/logout', { method: 'POST', quiet: true }); } catch { /* show login anyway */ }
+  app.dirty = false;
   showLogin();
 }
 
@@ -75,7 +95,7 @@ async function save() {
       t.id = r.id;
     }
     markSaved();
-    toast('Saved');
+    toast('Template saved');
     await refreshLibrary();
   } catch { /* api() showed the error */ } finally {
     saving = false;
@@ -83,18 +103,32 @@ async function save() {
   }
 }
 
-// ---------- toolbar and keyboard ----------
+// ---------- Insert ----------
 const ADD = {
   frame: addFrame, rect: addRect, line: addLine,
   'grad-top': () => addGradient('top'), 'grad-bottom': () => addGradient('bottom'),
   'logo-white': () => addLogo('white'), 'logo-black': () => addLogo('black'),
 };
 
-async function onAdd(kind) {
+async function onAdd(kind, field = '') {
+  closeMenu();
   try {
-    if (kind === 'text') return addText($('#addField').value);
+    if (kind === 'text') return addText(field);
     if (ADD[kind]) return ADD[kind]();
   } catch (e) { toast(`Could not add element: ${e.message || e}`, 'err'); }
+}
+
+const MENUS = {
+  text: () => [{ label: 'Static text', attrs: { 'data-add': 'text', 'data-field': '' } },
+    ...FIELDS.filter((f) => f.type !== 'image').map((f) => ({ label: f.label, attrs: { 'data-add': 'text', 'data-field': f.key } }))],
+  shape: () => [{ label: 'Rectangle', attrs: { 'data-add': 'rect' } }, { label: 'Line', attrs: { 'data-add': 'line' } }],
+  overlay: () => [{ label: 'Gradient, top', sub: 'fades down', attrs: { 'data-add': 'grad-top' } }, { label: 'Gradient, bottom', sub: 'fades up', attrs: { 'data-add': 'grad-bottom' } }],
+  logo: () => [{ label: 'Logo, white', attrs: { 'data-add': 'logo-white' } }, { label: 'Logo, black', attrs: { 'data-add': 'logo-black' } }],
+};
+
+function toggleMenu(btn) {
+  if (menuOpenFor(btn)) return closeMenu();
+  openMenu(btn, MENUS[btn.dataset.menu]());
 }
 
 async function uploadFile(file) {
@@ -116,20 +150,23 @@ function setMode(mode) {
   if (prev) renderPreview(); else fitZoom();
 }
 
-function bindToolbar() {
+function bindChrome() {
+  $('#sections').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-section]');
+    if (b) showSection(b.dataset.section);
+  });
   $('#btnSave').addEventListener('click', save);
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
-  $('#btnLogout').addEventListener('click', logout);
   $('#zIn').addEventListener('click', () => zoomBy(1.25));
   $('#zOut').addEventListener('click', () => zoomBy(0.8));
   $('#zFit').addEventListener('click', fitZoom);
-  $('#bgColor').addEventListener('input', (e) => setBackground(e.target.value));
-  $('#bgSwatches').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-bg]');
-    if (b) { $('#bgColor').value = b.dataset.bg; setBackground(b.dataset.bg); }
-  });
+  $$('[data-menu]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(b); }));
   $$('[data-add]').forEach((b) => b.addEventListener('click', () => onAdd(b.dataset.add)));
+  $('#menu').addEventListener('click', (e) => {
+    const it = e.target.closest('[data-add]');
+    if (it) onAdd(it.dataset.add, it.dataset.field || '');
+  });
   $('#btnUpload').addEventListener('click', () => $('#fileUpload').click());
   $('#fileUpload').addEventListener('change', (e) => { uploadFile(e.target.files[0]); e.target.value = ''; });
   $('#btnEdit').addEventListener('click', () => setMode('edit'));
@@ -140,20 +177,42 @@ function bindToolbar() {
     $$('#tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     $$('.tabpanel').forEach((p) => { p.hidden = p.id !== `tab-${b.dataset.tab}`; });
   });
-  window.addEventListener('resize', () => { if (app.fit && !$('#editView').hidden) applyZoom(); });
+  // account menu
+  $('#btnUser').addEventListener('click', (e) => { e.stopPropagation(); $('#userMenu').hidden = !$('#userMenu').hidden; });
+  $('#btnLogout').addEventListener('click', logout);
+  // dismiss popovers on outside click
+  document.addEventListener('mousedown', (e) => {
+    if (!e.target.closest('#menu, [data-menu]')) closeMenu();
+    if (!e.target.closest('#userMenu, #btnUser')) $('#userMenu').hidden = true;
+  });
+  window.addEventListener('resize', () => { closeMenu(); if (app.fit && !$('#editView').hidden) applyZoom(); });
+  $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#loginForm').addEventListener('submit', login);
 }
 
+// ---------- keyboard ----------
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 function isTyping(t) {
   return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
 }
 
+function overlayOpen() {
+  return !$('#login').hidden || !$('#modal').hidden || !$('#lightbox').hidden;
+}
+
 function bindKeys() {
   window.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (mod && k === 's') { e.preventDefault(); save(); return; }
-    if (isTyping(e.target) || $('#login').hidden === false) return;
+    if (e.key === 'Escape') {
+      if (!$('#menu').hidden) return closeMenu();
+      if (!$('#userMenu').hidden) return ($('#userMenu').hidden = true);
+      if (!$('#modal').hidden) return closeModal();
+      if (!$('#lightbox').hidden) return closeLightbox();
+    }
+    if (mod && k === 's') { e.preventDefault(); if (section === 'templates' && !overlayOpen()) save(); return; }
+    if (overlayOpen() || isTyping(e.target) || section !== 'templates') return;
     const c = app.canvas, o = c?.getActiveObject();
     if (o?.isEditing) return; // native text editing inside a textbox
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -166,6 +225,10 @@ function bindKeys() {
       nudge(dx * s, dy * s);
       return;
     }
+    if (mod || e.altKey) return;
+    if (e.key === '+' || e.key === '=') return zoomBy(1.25);
+    if (e.key === '-') return zoomBy(0.8);
+    if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) return fitZoom();
     if (e.key === 'Escape' && o) { c.discardActiveObject(); c.requestRenderAll(); }
   });
   window.addEventListener('beforeunload', (e) => {
@@ -180,12 +243,7 @@ async function loadFonts() {
     app.fonts = Array.isArray(f) ? f : [];
   } catch { app.fonts = []; }
   if (!app.fonts.length) app.fonts = [{ family: 'Arial', weight: 400, style: 'normal' }];
-  $('#addField').innerHTML = `<option value="">Static text</option>${FIELDS.filter((f) => f.type !== 'image')
-    .map((f) => `<option value="${f.key}">${f.label}</option>`).join('')}`;
-  const sw = PALETTE_BG.map((c) => `<button type="button" class="swatch" style="background:${c}" data-bg="${c}" title="${c}" aria-label="Background ${c}"></button>`);
-  $('#bgSwatches').innerHTML = sw.join('');
 }
-const PALETTE_BG = ['#050505', '#0a0a0a', '#ffffff', '#262626', '#8a8a8a', '#e5192d', '#9d0f1f'];
 
 async function boot() {
   app.hooks.header = header;
@@ -195,19 +253,20 @@ async function boot() {
   app.hooks.unauthorized = showLogin;
   await loadFonts();
   createCanvas($('#c'));
-  $('#loginForm').addEventListener('submit', login);
-  bindToolbar();
+  bindChrome();
   bindKeys();
   initLibrary();
   initProps();
   initLayers();
   initPhotos();
   await initPreview();
-  window.__tpf = { canvas: app.canvas, fabric, state: app, save, openTemplate, newTemplate, snapshot, loadJSON, resetHistory, syncSettings, refreshLibrary, families, moveLayer };
+  initPosters({ openTemplate, showTemplates: () => showSection('templates') });
+  window.__tpf = { canvas: app.canvas, fabric, state: app, save, openTemplate, newTemplate, snapshot, loadJSON, resetHistory, syncSettings, refreshLibrary, loadPosters, showSection };
   try {
     await api('/api/me', { quiet: true });
     await onLoggedIn();
   } catch { /* 401: login is shown by the hook */ }
+  renderProps();
   header();
 }
 

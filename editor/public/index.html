@@ -4,156 +4,240 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>TPF editor</title>
+  <title>TPF Studio</title>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/editor.css">
 </head>
 <body>
+  <!-- icon sprite: 24px grid, stroke currentColor, no icon font or CDN -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6.5h14M12 6.5v12.5M9 19h6"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 15.5l4-4 3.5 3.5 2.5-2.5 6 6"/></symbol>
+    <symbol id="i-shape" viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5"/><path d="M11 20h9M20 11v9"/></symbol>
+    <symbol id="i-overlay" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 13h16M4 17h16" opacity=".5"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 4l8 8-8 8-8-8z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4.5M7.5 9L12 4.5 16.5 9M5 15v4h14v-4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.3-4.3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 2.5-2 4.5 4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-front" viewBox="0 0 24 24"><path d="M12 4v8M8 8l4-4 4 4M5 16h14"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M12 20v-8M8 16l4 4 4-4M5 8h14"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+    <symbol id="i-poster" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 11.5h6M9 15h3"/></symbol>
+  </svg>
+
   <div id="login" class="overlay" hidden>
     <form id="loginForm" class="loginbox">
-      <h1>TPF editor</h1>
-      <label>Password <input id="loginPw" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">Sign in</button>
+      <div class="brand"><span class="mark">TPF</span><span>Studio</span></div>
+      <label class="field-label">Password
+        <input id="loginPw" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary wide" type="submit">Sign in</button>
       <p id="loginErr" class="err" role="alert"></p>
     </form>
   </div>
 
-  <header class="top">
-    <strong class="brand">TPF editor</strong>
-    <div class="tools" role="toolbar" aria-label="Editor tools">
-      <button id="btnSave" title="Save (Ctrl+S)">Save</button>
+  <div id="modal" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="dialog-head">
+        <h2 id="modalTitle"></h2>
+        <button class="icon-btn" id="modalClose" aria-label="Close" title="Close (Esc)"><svg class="ic"><use href="#i-close"/></svg></button>
+      </header>
+      <div id="modalBody" class="dialog-body"></div>
+      <footer id="modalFoot" class="dialog-foot"></footer>
+    </div>
+  </div>
+
+  <header class="bar">
+    <div class="brand"><span class="mark">TPF</span><span>Studio</span></div>
+    <nav class="seg" id="sections" aria-label="Sections">
+      <button type="button" data-section="templates" aria-pressed="true">Templates</button>
+      <button type="button" data-section="posters" aria-pressed="false">Posters <span id="postersCount" class="count"></span></button>
+    </nav>
+    <div class="bar-right">
       <span id="dirty" class="dirty" aria-live="polite">Saved</span>
-      <button id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
-      <button id="btnRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
-      <span class="sep" aria-hidden="true"></span>
-      <label class="inline">Bind text to
-        <select id="addField"></select>
-      </label>
-      <button type="button" data-add="text">Add text</button>
-      <button type="button" data-add="frame">Photo frame</button>
-      <button type="button" data-add="rect">Rectangle</button>
-      <button type="button" data-add="line">Line</button>
-      <button type="button" data-add="grad-top">Gradient top</button>
-      <button type="button" data-add="grad-bottom">Gradient bottom</button>
-      <button type="button" data-add="logo-white">Logo white</button>
-      <button type="button" data-add="logo-black">Logo black</button>
-      <button type="button" id="btnUpload">Upload image</button>
-      <input type="file" id="fileUpload" accept="image/png,image/jpeg,image/webp" hidden>
-      <span class="sep" aria-hidden="true"></span>
-      <button type="button" id="btnEdit" aria-pressed="true">Edit</button>
-      <button type="button" id="btnPreview" aria-pressed="false">Preview</button>
-      <span class="grow"></span>
-      <button type="button" id="btnLogout">Sign out</button>
+      <button id="btnSave" class="btn" title="Save (Ctrl+S)">Save</button>
+      <div class="menu-wrap">
+        <button id="btnUser" class="avatar" aria-label="Account menu" aria-haspopup="true" title="Account">TP</button>
+        <div id="userMenu" class="pop" hidden>
+          <button type="button" class="menu-item" id="btnLogout">Sign out</button>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main class="cols">
-    <aside class="left" aria-label="Template library">
-      <div class="pane-head"><h2>Templates</h2></div>
-      <div class="btnrow">
-        <button type="button" id="btnNew">New</button>
-        <button type="button" id="btnDup">Duplicate</button>
-        <button type="button" id="btnRename">Rename</button>
-        <button type="button" id="btnDelete" class="danger">Delete</button>
-      </div>
-      <ul id="tplList" class="tpllist" aria-label="Templates"></ul>
-      <details id="settings" open>
-        <summary>Template settings</summary>
-        <label>Name <input id="sName" type="text"></label>
-        <label class="chk"><input id="sPub" type="checkbox"> Published (the pipeline may use it)</label>
-        <label class="chk"><input id="sNeedsPhoto" type="checkbox"> Needs a photo</label>
-        <label>Use for
-          <select id="sUse">
-            <option value="any">any</option>
-            <option value="quote">quote</option>
-            <option value="stat">stat</option>
-            <option value="breaking">breaking</option>
-            <option value="no_photo">no_photo</option>
-          </select>
-        </label>
-        <label>Notes <textarea id="sNotes" rows="3"></textarea></label>
-      </details>
-    </aside>
-
-    <section class="center">
-      <div id="editView" class="view">
-        <div class="zoombar">
-          <button type="button" id="zOut" aria-label="Zoom out">&minus;</button>
-          <span id="zoomLabel" aria-live="polite">100%</span>
-          <button type="button" id="zIn" aria-label="Zoom in">+</button>
-          <button type="button" id="zFit">Fit</button>
-          <span class="sep" aria-hidden="true"></span>
-          <label class="inline">Background <input id="bgColor" type="color" value="#000000"></label>
-          <span id="bgSwatches" class="swatches"></span>
+  <main class="app">
+    <!-- ================= TEMPLATES ================= -->
+    <section id="secTemplates" class="section" aria-label="Templates">
+      <aside class="library" aria-label="Template library">
+        <div class="lib-head">
+          <label class="search">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input id="libSearch" type="search" placeholder="Search templates" aria-label="Search templates">
+          </label>
+          <button type="button" class="btn" id="btnNew" title="New template">New</button>
         </div>
-        <div id="stage" class="stage"><canvas id="c" aria-label="Poster canvas, 1080 by 1350"></canvas></div>
+        <ul id="tplList" class="cards" aria-label="Templates"></ul>
+      </aside>
+
+      <div class="work">
+        <div class="toolbar">
+          <div class="tplhead">
+            <span id="tplTitle" class="tpl-title">Untitled</span>
+            <button type="button" class="btn ghost sm" id="btnTemplate" title="Template settings">Settings</button>
+          </div>
+          <div class="grp" id="insert" role="toolbar" aria-label="Insert">
+            <button type="button" class="tool" data-menu="text" title="Text (T)" aria-haspopup="true"><svg class="ic"><use href="#i-text"/></svg><span>Text</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="tool" data-add="frame" title="Photo frame"><svg class="ic"><use href="#i-frame"/></svg><span>Photo</span></button>
+            <button type="button" class="tool" data-menu="shape" title="Shape" aria-haspopup="true"><svg class="ic"><use href="#i-shape"/></svg><span>Shape</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="tool" data-menu="overlay" title="Gradient overlay" aria-haspopup="true"><svg class="ic"><use href="#i-overlay"/></svg><span>Overlay</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="tool" data-menu="logo" title="TPF logo" aria-haspopup="true"><svg class="ic"><use href="#i-logo"/></svg><span>Logo</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+            <button type="button" class="tool" id="btnUpload" title="Upload image"><svg class="ic"><use href="#i-upload"/></svg><span>Upload</span></button>
+            <input type="file" id="fileUpload" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div class="seg sm" role="group" aria-label="Mode">
+            <button type="button" id="btnEdit" aria-pressed="true" title="Edit">Edit</button>
+            <button type="button" id="btnPreview" aria-pressed="false" title="Preview with a story">Preview</button>
+          </div>
+          <span class="grow"></span>
+          <button type="button" class="icon-btn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic"><use href="#i-undo"/></svg></button>
+          <button type="button" class="icon-btn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="ic"><use href="#i-redo"/></svg></button>
+        </div>
+
+        <div id="editView" class="view">
+          <div id="stage" class="stage"><canvas id="c" aria-label="Poster canvas, 1080 by 1350"></canvas></div>
+          <div class="floatzoom" role="group" aria-label="Zoom">
+            <button type="button" class="icon-btn" id="zOut" aria-label="Zoom out" title="Zoom out (-)"><svg class="ic"><use href="#i-minus"/></svg></button>
+            <span id="zoomLabel" aria-live="polite">100%</span>
+            <button type="button" class="icon-btn" id="zIn" aria-label="Zoom in" title="Zoom in (+)"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button type="button" class="icon-btn" id="zFit" aria-label="Fit to screen" title="Fit (Shift+1)"><svg class="ic"><use href="#i-fit"/></svg></button>
+          </div>
+        </div>
+
+        <div id="previewView" class="view" hidden>
+          <div class="pvbar">
+            <label class="inline">Sample story <select id="pvSample"></select></label>
+            <button type="button" id="pvRender" class="btn">Render</button>
+            <button type="button" id="pvDownload" class="btn ghost">Download PNG</button>
+            <span class="grow"></span>
+            <span id="pvPhoto" class="muted">Preview photo: none</span>
+            <button type="button" id="pvClearPhoto" class="btn ghost sm">Clear photo</button>
+          </div>
+          <details class="pvjson">
+            <summary>Paste story JSON instead</summary>
+            <textarea id="pvJson" rows="5" aria-label="Story JSON" placeholder='{"headline": "...", "kicker": "..."}'></textarea>
+          </details>
+          <div id="pvStage" class="stage pvstage"><canvas id="previewCanvas" aria-label="Preview"></canvas></div>
+          <div id="pvReport" class="report"></div>
+        </div>
       </div>
 
-      <div id="previewView" class="view" hidden>
-        <div class="pvbar">
-          <label class="inline">Sample story <select id="pvSample"></select></label>
-          <button type="button" id="pvRender" class="primary">Render</button>
-          <button type="button" id="pvDownload">Download PNG</button>
-          <span id="pvPhoto" class="muted">Preview photo: none</span>
-          <button type="button" id="pvClearPhoto">Clear photo</button>
+      <aside class="inspector" aria-label="Inspector">
+        <nav id="tabs" class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="props" aria-selected="true">Design</button>
+          <button type="button" role="tab" data-tab="layers" aria-selected="false">Layers</button>
+          <button type="button" role="tab" data-tab="photos" aria-selected="false">Photos</button>
+        </nav>
+
+        <div id="tab-props" class="tabpanel">
+          <div id="propsBody"></div>
         </div>
-        <details class="pvjson">
-          <summary>Paste story JSON instead</summary>
-          <textarea id="pvJson" rows="5" aria-label="Story JSON" placeholder='{"headline": "...", "kicker": "..."}'></textarea>
-        </details>
-        <div id="pvStage" class="pvstage"><canvas id="previewCanvas" aria-label="Preview"></canvas></div>
-        <div id="pvReport" class="report"></div>
-      </div>
+
+        <div id="tab-layers" class="tabpanel" hidden>
+          <div id="layerOps" class="layer-ops" role="toolbar" aria-label="Arrange">
+            <button type="button" class="icon-btn" data-op="up" title="Move up" aria-label="Move up"><svg class="ic"><use href="#i-up"/></svg></button>
+            <button type="button" class="icon-btn" data-op="down" title="Move down" aria-label="Move down"><svg class="ic"><use href="#i-down"/></svg></button>
+            <button type="button" class="icon-btn" data-op="front" title="Bring to front" aria-label="Bring to front"><svg class="ic"><use href="#i-front"/></svg></button>
+            <button type="button" class="icon-btn" data-op="back" title="Send to back" aria-label="Send to back"><svg class="ic"><use href="#i-back"/></svg></button>
+          </div>
+          <ul id="layerList" class="layers" aria-label="Layers top to bottom"></ul>
+        </div>
+
+        <div id="tab-photos" class="tabpanel" hidden>
+          <form id="photoSearch" class="stack">
+            <label class="field-label">Stock photos
+              <input id="photoQ" type="search" placeholder="e.g. london skyline">
+            </label>
+            <div class="row-fill">
+              <select id="photoProvider" aria-label="Photo provider">
+                <option value="all">All providers</option>
+                <option value="unsplash">Unsplash</option>
+                <option value="pexels">Pexels</option>
+                <option value="pixabay">Pixabay</option>
+              </select>
+              <button type="submit" class="btn primary">Search</button>
+            </div>
+          </form>
+          <div id="photoGrid" class="pgrid"></div>
+
+          <div class="divider"></div>
+          <form id="articleForm" class="stack">
+            <label class="field-label">Photo from a news article
+              <input id="articleUrl" type="url" placeholder="https://...">
+            </label>
+            <p id="articleWarn" class="warn-note"></p>
+            <button type="submit" class="btn">Find article photo</button>
+          </form>
+          <div id="articleResult"></div>
+        </div>
+      </aside>
     </section>
 
-    <aside class="right" aria-label="Properties and layers">
-      <nav id="tabs" class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="props" aria-selected="true">Properties</button>
-        <button type="button" role="tab" data-tab="layers" aria-selected="false">Layers</button>
-        <button type="button" role="tab" data-tab="photos" aria-selected="false">Photos</button>
-      </nav>
-
-      <div id="tab-props" class="tabpanel">
-        <div id="propsBody"></div>
-      </div>
-
-      <div id="tab-layers" class="tabpanel" hidden>
-        <div id="layerOps" class="btnrow">
-          <button type="button" data-op="up" aria-label="Move up">Up</button>
-          <button type="button" data-op="down" aria-label="Move down">Down</button>
-          <button type="button" data-op="front" aria-label="Bring to front">Front</button>
-          <button type="button" data-op="back" aria-label="Send to back">Back</button>
+    <!-- ================= POSTERS ================= -->
+    <section id="secPosters" class="section posters" aria-label="Posters" hidden>
+      <div class="posters-head">
+        <div>
+          <h1>Posters</h1>
+          <p id="postersMeta" class="muted">Loading...</p>
         </div>
-        <ul id="layerList" class="layers" aria-label="Layers top to bottom"></ul>
+        <span class="grow"></span>
+        <label class="inline">Template
+          <select id="posterFilter" aria-label="Filter by template"><option value="">All templates</option></select>
+        </label>
+        <button type="button" class="btn" id="btnPostersRefresh" title="Refresh">Refresh</button>
+        <button type="button" class="btn danger-ghost" id="btnPostersClear">Clear all</button>
       </div>
-
-      <div id="tab-photos" class="tabpanel" hidden>
-        <form id="photoSearch" class="stack">
-          <label>Search stock photos <input id="photoQ" type="search" placeholder="e.g. london skyline"></label>
-          <div class="btnrow">
-            <select id="photoProvider" aria-label="Photo provider">
-              <option value="all">All providers</option>
-              <option value="unsplash">Unsplash</option>
-              <option value="pexels">Pexels</option>
-              <option value="pixabay">Pixabay</option>
-            </select>
-            <button type="submit" class="primary">Search</button>
-          </div>
-        </form>
-        <div id="photoGrid" class="pgrid"></div>
-
-        <hr>
-        <form id="articleForm" class="stack">
-          <label>Photo from news article (link)
-            <input id="articleUrl" type="url" placeholder="https://...">
-          </label>
-          <p id="articleWarn" class="warn"></p>
-          <button type="submit">Find article photo</button>
-        </form>
-        <div id="articleResult"></div>
-      </div>
-    </aside>
+      <div id="posterGrid" class="poster-grid"></div>
+    </section>
   </main>
+
+  <!-- poster detail -->
+  <div id="lightbox" class="overlay" hidden>
+    <div class="lb-card" role="dialog" aria-modal="true" aria-labelledby="lbHead">
+      <div class="lb-img"><img id="lbImg" alt=""></div>
+      <aside class="lb-info">
+        <header class="lb-top">
+          <h2 id="lbHead">Poster</h2>
+          <button type="button" class="icon-btn" id="lbClose" aria-label="Close" title="Close (Esc)"><svg class="ic"><use href="#i-close"/></svg></button>
+        </header>
+        <dl class="kv" id="lbFields"></dl>
+        <button type="button" class="btn wide" id="lbTemplate">Open template</button>
+        <details class="json">
+          <summary>Story JSON</summary>
+          <pre id="lbStory">Loading...</pre>
+        </details>
+        <div class="lb-actions">
+          <a class="btn" id="lbDownload" href="#" download>Download JPEG</a>
+          <button type="button" class="btn danger-ghost" id="lbDelete">Delete</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- popover menus for the Insert toolbar -->
+  <div id="menu" class="pop menu-pop" role="menu" hidden></div>
 
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   <script type="module" src="/editor.js"></script>

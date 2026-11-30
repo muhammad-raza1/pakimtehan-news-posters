@@ -141,10 +141,17 @@ def cover():
              text("Headline", "headline", 60, 636, 960, 88, font="Anton", lh=1.08, fill=WHITE, case="upper", maxh=290,
                   minf=52, hl=(WHITE, RED))]
     # HTML: li line-height 27*1.38 = 37.3 px, li + li margin 14 px -> 51 px pitch. The list follows a 2-line headline.
+    # Points stack under the headline (flowBelow), so a 3-line headline pushes them down like the HTML column does.
     for i, top in enumerate((860, 911, 962), 1):
-        objs.append(rect(f"Bullet {i}", 60, top + 12, 14, 14, RED))
-        objs.append(text(f"Key point {i}", f"key_point_{i}", 94, top, 926, 27, font="Inter", weight=500, lh=1.38,
-                         fill="#e8e8e8", maxh=51, minf=20))
+        objs.append(dict(rect(f"Bullet {i}", 60, top + 12, 14, 14, RED), showIf=f"key_point_{i}",
+                         flowBelow=f"Key point {i}", flowMode="top", flowGap=12))
+        objs.append(dict(text(f"Key point {i}", f"key_point_{i}", 94, top, 926, 27, font="Inter", weight=500, lh=1.38,
+                              fill="#e8e8e8", maxh=51, minf=20),
+                         flowBelow="Headline" if i == 1 else f"Key point {i - 1}", flowGap=30 if i == 1 else 14))
+    # HTML falls back to the summary when a story has no key points
+    # Drawn at y=1040 in the editor (clear of the points); flowBelow moves it under the headline when filled.
+    objs.append(dict(text("Summary", "summary", 60, 1040, 960, 28, font="Inter", weight=500, lh=1.42, fill="#e8e8e8",
+                          maxh=200, minf=20), hideIf="key_point_1", flowBelow="Headline", flowGap=30))
     objs += footer(RED, WHITE, SILVER, "#9a9a9a")
     return canvas(objs, BLACK)
 
@@ -181,7 +188,7 @@ def type_only():
                   minf=22)]
     # HTML .pts sits at the bottom of the text column (bottom 1220), 37 px lines with 14 px gaps.
     for i, bottom in enumerate((1118, 1169, 1220), 1):
-        objs.append(rect(f"Bullet {i}", 60, bottom - 25, 14, 14, BLACK))
+        objs.append(dict(rect(f"Bullet {i}", 60, bottom - 25, 14, 14, BLACK), showIf=f"key_point_{i}"))
         objs.append(text(f"Key point {i}", f"key_point_{i}", 94, bottom, 926, 27, font="Inter", weight=500, lh=1.38,
                          fill=WHITE, maxh=37, minf=18, origin_y="bottom"))
     objs += footer(BLACK, WHITE, WHITE, WHITE)

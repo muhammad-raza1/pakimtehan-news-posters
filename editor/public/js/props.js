@@ -1,49 +1,60 @@
-// Properties panel for the selected object. Rebuilt on selection change; inputs apply live via delegation.
+// Inspector "Design" tab: grouped sections for the selected object, or the canvas settings when nothing is selected.
+// Inputs apply live through delegated listeners (data-k = property, data-sw = colour swatch target).
 import { app, $, esc, PALETTE, FIELDS, families, variants, isTb, isImg, isLine, isFrame, typeOf, fieldLabel } from './core.js';
-import { markChanged, refreshPills } from './canvas.js';
+import { markChanged, refreshPills, setBackground } from './canvas.js';
 
 const num = (v, d = 0) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d);
 const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#000000');
-const row = (label, html) => `<label class="f"><span>${label}</span>${html}</label>`;
-const num_ = (k, v, extra = '') => `<input data-k="${k}" type="number" value="${esc(v)}" ${extra}>`;
+const f = (label, html) => `<label class="f"><span>${label}</span>${html}</label>`;
 const txt = (k, v) => `<input data-k="${k}" type="text" value="${esc(v)}">`;
+const numIn = (k, v, unit = '', attrs = '') => (unit
+  ? `<span class="unit"><input data-k="${k}" type="number" value="${esc(v)}" ${attrs}><em>${unit}</em></span>`
+  : `<input data-k="${k}" type="number" value="${esc(v)}" ${attrs}>`);
 const sel = (k, opts, cur) => `<select data-k="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const chk = (k, label, on) => `<label class="chk"><input data-k="${k}" type="checkbox"${on ? ' checked' : ''}> ${label}</label>`;
 const range = (k, v, min, max, step) => `<input data-k="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${v}">`;
-const color = (k, label, v) => `<div class="f"><span>${label}</span><div class="colorrow">
+const sec = (title, body) => `<section class="sec"><h4>${title}</h4>${body}</section>`;
+const colour = (k, label, v) => f(label, `<div class="colorrow">
   <input data-k="${k}" type="color" value="${hex(v)}" aria-label="${label}">
   <div class="sw">${PALETTE.map((p) => `<button type="button" class="swatch" style="background:${p}" data-sw="${k}" data-val="${p}" title="${p}" aria-label="${label} ${p}"></button>`).join('')}
-  <button type="button" class="swatch none" data-sw="${k}" data-val="" title="Remove" aria-label="${label} none">&times;</button></div></div></div>`;
+  <button type="button" class="swatch none" data-sw="${k}" data-val="" title="Remove" aria-label="${label}: none"></button></div></div>`);
+
+function emptyState() {
+  const bg = app.canvas?.backgroundColor || '#000000';
+  return `<div class="empty">
+      <svg class="ic"><use href="#i-sliders"/></svg>
+      <h3>Select an element to edit it</h3>
+      <p>Click an element on the canvas, or pick one in Layers. Press Delete to remove, Ctrl+D to duplicate.</p>
+    </div>
+    ${sec('Canvas', f('Background', `<div class="colorrow">
+      <input id="bgColor" data-canvas-bg type="color" value="${hex(bg)}" aria-label="Canvas background">
+      <div class="sw">${['#050505', '#0a0a0a', '#ffffff', '#262626', '#8a8a8a', '#e5192d', '#9d0f1f']
+        .map((c) => `<button type="button" class="swatch" style="background:${c}" data-bg="${c}" title="${c}" aria-label="Background ${c}"></button>`).join('')}</div></div>`))}`;
+}
 
 export function renderProps() {
   const host = $('#propsBody');
   const o = app.canvas?.getActiveObject();
-  if (!o) { host.innerHTML = '<p class="muted">Select an element on the canvas or in Layers. Add elements with the toolbar above.</p>'; return; }
-  if (typeOf(o) === 'activeselection') { host.innerHTML = '<p class="muted">Several elements selected. Arrow keys move them, Delete removes them.</p>'; return; }
-
+  if (!o) { host.innerHTML = emptyState(); return; }
+  if (typeOf(o) === 'activeselection') {
+    host.innerHTML = `<div class="empty"><svg class="ic"><use href="#i-layers"/></svg><h3>${app.canvas.getActiveObjects().length} elements selected</h3><p>Arrow keys move them together. Delete removes them.</p></div>`;
+    return;
+  }
   const tb = isTb(o), img = isImg(o), line = isLine(o), frame = isFrame(o);
   const gradient = typeof o.fill === 'object' && o.fill !== null;
   const shape = !tb && !img && !line;
   const fieldOpts = tb
-    ? [['', 'Static text'], ...FIELDS.filter((f) => f.type !== 'image').map((f) => [f.key, f.label])]
+    ? [['', 'Static text'], ...FIELDS.filter((x) => x.type !== 'image').map((x) => [x.key, x.label])]
     : shape ? [['', 'Static'], ['photo', 'News photo (frame)']] : [['', 'Static']];
-  let h = `<section><h3>Element</h3>
-    ${row('Layer name', txt('name', o.name || ''))}
-    ${row('Bound to', sel('field', fieldOpts, o.field || ''))}`;
-  if (tb) {
-    h += row('Sample or static text', `<textarea data-k="text" rows="2">${esc(o.text)}</textarea>`)
-      + row('Prefix', txt('prefix', o.prefix || '')) + row('Suffix', txt('suffix', o.suffix || ''));
-  }
-  h += row('Opacity', range('opacity', o.opacity ?? 1, 0, 1, 0.01))
-    + chk('hideIfEmpty', 'Hide when the story has no value', o.hideIfEmpty !== false)
-    + '</section>';
+  const kind = tb ? 'Text' : img ? 'Image' : line ? 'Line' : frame ? 'Photo frame' : gradient ? 'Overlay' : 'Shape';
 
-  if (!line) {
-    h += `<section><h3>Position and size</h3><div class="grid2">
-      ${row('X', num_('x', Math.round(o.left)))}${row('Y', num_('y', Math.round(o.top)))}
-      ${row('Width', num_('w', Math.round(o.getScaledWidth())))}
-      ${tb ? '' : row('Height', num_('h', Math.round(o.getScaledHeight())))}</div></section>`;
-  }
+  let h = `<div class="kind-head"><span class="badge">${kind}</span><span class="muted">${esc(o.name || '')}</span></div>`;
+  h += sec('Content', [
+    f('Layer name', txt('name', o.name || '')),
+    f('Bound to', sel('field', fieldOpts, o.field || '')),
+    tb ? f('Text (sample or static)', `<textarea data-k="text" rows="2">${esc(o.text)}</textarea>`) : '',
+    tb ? `<div class="grid2">${f('Prefix', txt('prefix', o.prefix || ''))}${f('Suffix', txt('suffix', o.suffix || ''))}</div>` : '',
+  ].join(''));
 
   if (tb) {
     const fams = families(), cur = o.fontFamily;
@@ -52,41 +63,68 @@ export function renderProps() {
     const varOpts = vars.length
       ? vars.map((v) => [`${v.weight}|${v.style}`, `${v.weight} ${v.style === 'italic' ? 'italic' : 'normal'}`])
       : [[`${o.fontWeight}|${o.fontStyle || 'normal'}`, `${o.fontWeight} ${o.fontStyle || 'normal'}`]];
-    h += `<section><h3>Text</h3>
-      ${row('Font', sel('family', famOpts.map((f) => [f, f]), cur))}
-      ${row('Weight and style', sel('variant', varOpts, `${o.fontWeight}|${o.fontStyle || 'normal'}`))}
-      <div class="grid2">${row('Font size', num_('fontSize', o.designFontSize || o.fontSize, 'min="6" step="1"'))}
-      ${row('Min size', num_('minFontSize', o.minFontSize || '', 'min="6" step="1"'))}</div>
-      ${row('Max box height (0 = none)', num_('maxHeight', o.maxHeight || 0, 'min="0" step="1"'))}
-      <div class="grid2">${row('Line height', num_('lineHeight', o.lineHeight, 'step="0.01" min="0.5" max="2"'))}
-      ${row('Letter spacing', num_('charSpacing', o.charSpacing || 0, 'step="10"'))}</div>
-      ${row('Align', sel('textAlign', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['justify', 'Justify']], o.textAlign))}
-      ${row('Case', sel('textCase', [['', 'As typed'], ['upper', 'UPPERCASE'], ['lower', 'lowercase']], o.textCase || ''))}
-      ${color('fill', 'Text colour', o.fill)}
-      ${color('highlightFill', 'Highlight colour', o.highlightFill)}
-      ${color('highlightBg', 'Highlight background', o.highlightBg)}
-      <p class="hint">Highlight applies to the story's highlight phrase (headline and quote).</p>
-      ${color('bgFill', 'Box behind text', o.bgFill)}
-      <div class="grid2">${row('Box pad X', num_('bgPadX', o.bgPadX ?? 14, 'min="0" step="1"'))}
-      ${row('Box pad Y', num_('bgPadY', o.bgPadY ?? 8, 'min="0" step="1"'))}</div>
-      ${row('Box corner radius', num_('bgRadius', o.bgRadius || 0, 'min="0" step="1"'))}
-      ${color('stroke', 'Outline', o.stroke)}
-      ${row('Outline width', num_('strokeWidth', o.strokeWidth || 0, 'min="0" step="1"'))}</section>`;
+    h += sec('Typography', [
+      f('Font', sel('family', famOpts.map((x) => [x, x]), cur)),
+      f('Weight and style', sel('variant', varOpts, `${o.fontWeight}|${o.fontStyle || 'normal'}`)),
+      `<div class="grid2">${f('Size', numIn('fontSize', o.designFontSize || o.fontSize, 'px', 'min="6" step="1"'))}
+        ${f('Min size', numIn('minFontSize', o.minFontSize || '', 'px', 'min="6" step="1"'))}</div>`,
+      `<div class="grid2">${f('Line height', numIn('lineHeight', o.lineHeight, '', 'step="0.01" min="0.5" max="2"'))}
+        ${f('Tracking', numIn('charSpacing', o.charSpacing || 0, '', 'step="10"'))}</div>`,
+      `<div class="grid2">${f('Align', sel('textAlign', [['left', 'Left'], ['center', 'Centre'], ['right', 'Right'], ['justify', 'Justify']], o.textAlign))}
+        ${f('Case', sel('textCase', [['', 'As typed'], ['upper', 'UPPER'], ['lower', 'lower']], o.textCase || ''))}</div>`,
+      f('Max box height', numIn('maxHeight', o.maxHeight || 0, 'px', 'min="0" step="1"')),
+    ].join(''));
+    h += sec('Fill and box', [
+      colour('fill', 'Text colour', o.fill),
+      colour('highlightFill', 'Highlight colour', o.highlightFill),
+      colour('highlightBg', 'Highlight background', o.highlightBg),
+      colour('bgFill', 'Box behind text', o.bgFill),
+      `<div class="grid2">${f('Box pad X', numIn('bgPadX', o.bgPadX ?? 14, 'px', 'min="0" step="1"'))}
+        ${f('Box pad Y', numIn('bgPadY', o.bgPadY ?? 8, 'px', 'min="0" step="1"'))}</div>`,
+      f('Box corner radius', numIn('bgRadius', o.bgRadius || 0, 'px', 'min="0" step="1"')),
+      `<p class="hint">Highlight applies to the story's highlight phrase (headline and quote).</p>`,
+      colour('stroke', 'Outline', o.stroke),
+      f('Outline width', numIn('strokeWidth', o.strokeWidth || 0, 'px', 'min="0" step="1"')),
+    ].join(''));
   }
   if (shape || line) {
-    h += '<section><h3>Shape</h3>';
-    h += gradient ? '<p class="hint">Gradient overlay (black to transparent).</p>' : color('fill', line ? 'Line colour' : 'Fill', o.fill);
-    h += color('stroke', 'Outline', o.stroke) + row('Outline width', num_('strokeWidth', o.strokeWidth || 0, 'min="0" step="1"'));
-    if (!line && !gradient) h += row('Corner radius', num_('rx', o.rx || 0, 'min="0" step="1"'));
-    h += '</section>';
+    h += sec('Fill and outline', [
+      gradient ? `<p class="hint">Gradient overlay: black fading to transparent.</p>` : colour('fill', line ? 'Line colour' : 'Fill', o.fill),
+      colour('stroke', 'Outline', o.stroke),
+      f('Outline width', numIn('strokeWidth', o.strokeWidth || 0, 'px', 'min="0" step="1"')),
+      !line && !gradient ? f('Corner radius', numIn('rx', o.rx || 0, 'px', 'min="0" step="1"')) : '',
+    ].join(''));
   }
   if (frame) {
-    h += `<section><h3>Photo frame (preview and render only)</h3>
-      ${chk('photoGrayscale', 'Grayscale', o.photoGrayscale)}
-      ${row('Contrast (-1 to 1)', range('photoContrast', o.photoContrast || 0, -1, 1, 0.05))}
-      ${row('Focus X (0 left, 1 right)', range('photoFocusX', o.photoFocusX ?? 0.5, 0, 1, 0.01))}
-      ${row('Focus Y (0 top, 1 bottom)', range('photoFocusY', o.photoFocusY ?? 0.5, 0, 1, 0.01))}</section>`;
+    h += sec('Photo', [
+      chk('photoGrayscale', 'Grayscale', o.photoGrayscale),
+      f('Contrast', range('photoContrast', o.photoContrast || 0, -1, 1, 0.05)),
+      `<div class="grid2">${f('Focus X', range('photoFocusX', o.photoFocusX ?? 0.5, 0, 1, 0.01))}
+        ${f('Focus Y', range('photoFocusY', o.photoFocusY ?? 0.5, 0, 1, 0.01))}</div>`,
+      `<p class="hint">Applies to the preview and rendered posters only.</p>`,
+    ].join(''));
   }
+
+  const pos = [
+    `<div class="grid2">${f('X', numIn('x', Math.round(o.left), 'px'))}${f('Y', numIn('y', Math.round(o.top), 'px'))}</div>`,
+    line ? '' : `<div class="grid2">${f('Width', numIn('w', Math.round(o.getScaledWidth()), 'px'))}${tb ? '' : f('Height', numIn('h', Math.round(o.getScaledHeight()), 'px'))}</div>`,
+    f('Opacity', range('opacity', o.opacity ?? 1, 0, 1, 0.01)),
+    chk('hideIfEmpty', 'Hide when the story has no value', o.hideIfEmpty !== false),
+  ].join('');
+  h += sec('Layout', pos);
+
+  // Story rules: applied when a story is filled in (preview + rendered posters), not while editing.
+  const storyFields = [['', 'Always'], ...FIELDS.map((x) => [x.key, x.label])];
+  const layers = [['', 'None (fixed position)'], ...app.canvas.getObjects()
+    .filter((x) => x !== o && x.name && !x._pill).map((x) => [x.name, x.name])];
+  h += sec('Story rules', [
+    f('Show only if story has', sel('showIf', storyFields, o.showIf || '')),
+    f('Hide if story has', sel('hideIf', [['', 'Never'], ...FIELDS.map((x) => [x.key, x.label])], o.hideIf || '')),
+    f('Place below layer', sel('flowBelow', layers, o.flowBelow || '')),
+    o.flowBelow ? `<div class="grid2">${f('Gap', numIn('flowGap', Math.round(o.flowGap || 0), 'px'))}
+      ${f('Position', sel('flowMode', [['', 'Under it'], ['top', 'Level with it']], o.flowMode || ''))}</div>` : '',
+    `<p class="hint">"Place below" moves this element under another one when the story is filled in, so long headlines push the text down instead of overlapping it.</p>`,
+  ].join(''));
   host.innerHTML = h;
 }
 
@@ -95,12 +133,10 @@ const SIMPLE = {
   charSpacing: 'n', textAlign: 's', textCase: 's', strokeWidth: 'n', fill: 's', stroke: 's', highlightFill: 's', highlightBg: 's',
   photoGrayscale: 'b', photoContrast: 'n', photoFocusX: 'n', photoFocusY: 'n', opacity: 'n',
   bgFill: 's', bgPadX: 'n', bgPadY: 'n', bgRadius: 'n',
+  showIf: 's', hideIf: 's', flowBelow: 's', flowGap: 'n', flowMode: 's',
 };
 
-function valueOf(t) {
-  if (t.type === 'checkbox') return t.checked;
-  return t.value;
-}
+const valueOf = (t) => (t.type === 'checkbox' ? t.checked : t.value);
 
 function setSize(o, k, v) {
   const n = Math.max(1, num(v, 1));
@@ -116,7 +152,7 @@ function setSize(o, k, v) {
 }
 
 async function setFont(o, family, weight, style) {
-  try { await document.fonts.load(`${style} ${weight} 40px "${family}"`); } catch { /* fall back to system font */ }
+  try { await document.fonts.load(`${style} ${weight} 40px "${family}"`); } catch { /* system fallback */ }
   o.set({ fontFamily: family, fontWeight: weight, fontStyle: style });
   o.initDimensions();
   touch();
@@ -153,10 +189,10 @@ function apply(k, v) {
   else if (k === 'y') o.set({ top: num(v) });
   else if (k === 'w' || k === 'h') setSize(o, k, v);
   else if (k === 'rx') o.set({ rx: num(v), ry: num(v) });
-  else if (k === 'name') { o.set({ name: v.trim() }); }
   else if (SIMPLE[k]) {
-    const t = SIMPLE[k], val = t === 'n' ? num(v) : t === 'b' ? !!v : v;
-    o.set(k, val);
+    const t = SIMPLE[k];
+    o.set(k, t === 'n' ? num(v) : t === 'b' ? !!v : v);
+    if (k === 'flowBelow') queueMicrotask(renderProps);
   } else return;
   if (isTb(o)) o.initDimensions();
   o.setCoords();
@@ -167,6 +203,7 @@ export function initProps() {
   const host = $('#propsBody');
   host.addEventListener('input', (e) => {
     const t = e.target;
+    if (t.dataset.canvasBg !== undefined) return setBackground(t.value);
     if (t.dataset.k && t.tagName !== 'SELECT' && t.type !== 'checkbox') apply(t.dataset.k, valueOf(t));
   });
   host.addEventListener('change', (e) => {
@@ -175,6 +212,8 @@ export function initProps() {
   });
   host.addEventListener('click', (e) => {
     const b = e.target.closest('[data-sw]');
-    if (b) { apply(b.dataset.sw, b.dataset.val); renderProps(); }
+    if (b) { apply(b.dataset.sw, b.dataset.val); renderProps(); return; }
+    const bg = e.target.closest('[data-bg]');
+    if (bg) { $('#bgColor').value = bg.dataset.bg; setBackground(bg.dataset.bg); }
   });
 }

@@ -70,14 +70,16 @@ def main():
         # --- new template, settings, background ---
         page.click("#btnNew")
         check(page.evaluate("() => window.__tpf.state.tpl.id === null"), "New creates an unsaved template")
+        page.click("#btnTemplate")
         page.fill("#sName", name)
         page.select_option("#sUse", "quote")
+        page.click("#setDone")
         page.fill("#bgColor", "#0a0a0a")
         check(page.evaluate("() => window.__tpf.canvas.backgroundColor") == "#0a0a0a", "background colour applied")
 
         # --- headline textbox bound to a field, font size and colour ---
-        page.select_option("#addField", "headline")
-        page.click("button[data-add=text]")
+        page.click("[data-menu=text]")
+        page.click(".menu-pop [data-field=headline]")
         wait_idle(page)
         page.fill("#propsBody input[data-k=fontSize]", "120")
         fams = page.evaluate("() => [...new Set(window.__tpf.state.fonts.map(f => f.family))]")
@@ -98,8 +100,10 @@ def main():
 
         # --- photo frame, rectangle, logo ---
         page.click("button[data-add=frame]")
-        page.click("button[data-add=rect]")
-        page.click("button[data-add=logo-white]")
+        page.click("[data-menu=shape]")
+        page.click(".menu-pop [data-add=rect]")
+        page.click("[data-menu=logo]")
+        page.click(".menu-pop [data-add=logo-white]")
         page.wait_for_function("() => window.__tpf.canvas.getObjects().some(o => (o.toObject(['src']).src||'').includes('tpf-logo-white'))", timeout=15000)
         wait_idle(page)
         objs = objects(page)
@@ -109,7 +113,8 @@ def main():
 
         # --- undo / redo ---
         n = len(objects(page))
-        page.click("button[data-add=line]")
+        page.click("[data-menu=shape]")
+        page.click(".menu-pop [data-add=line]")
         wait_idle(page)
         check(len(objects(page)) == n + 1, "line added")
         page.keyboard.press("Control+z")
@@ -176,9 +181,38 @@ def main():
         check(any(headline.lower()[:30] in (t or "").lower() for t in story), "preview shows the sample headline")
         page.click("#btnEdit")
 
+        # --- posters: POST one via the session, grid, lightbox, delete ---
+        page.screenshot(path=str(OUT / "templates.png"))
+        page.click("[data-section=posters]")
+        poster_headline = f"e2e poster {int(time.time())}"
+        pid = page.evaluate("""async ([headline, tid]) => {
+            const c = document.createElement('canvas'); c.width = 40; c.height = 50;
+            const x = c.getContext('2d'); x.fillStyle = '#e5192d'; x.fillRect(0, 0, 40, 50);
+            const r = await fetch('/api/posters', { method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ story: { headline, kicker: 'E2E', category: 'test', source: 'test', date: '2026-11-30' },
+                    template_id: tid, template_name: 'e2e', engine: 'editor', image: c.toDataURL('image/jpeg') }) });
+            return (await r.json()).id;
+        }""", [poster_headline, page.evaluate("() => window.__tpf.state.tpl.id")])
+        check(bool(pid), "poster POSTed via session")
+        page.click("#btnPostersRefresh")
+        page.wait_for_selector(f".pcard[data-id='{pid}']", timeout=15000)
+        check(True, "poster appears in the grid")
+        page.screenshot(path=str(OUT / "posters.png"))
+        page.click(f".pcard[data-id='{pid}'] .pimg")
+        page.wait_for_selector("#lightbox:not([hidden])", timeout=5000)
+        check(page.inner_text("#lbHead") == poster_headline, "lightbox opens with the poster headline")
+        page.screenshot(path=str(OUT / "poster-lightbox.png"))
+        page.click("#lbDelete")
+        page.click("#modal [data-ok]")
+        page.wait_for_function(f"() => !document.querySelector(`.pcard[data-id='{pid}']`)", timeout=10000)
+        check(True, "poster deleted from the grid")
+        page.click("[data-section=templates]")
+
         # --- delete the template ---
-        page.once("dialog", lambda d: d.accept())
-        page.click("#btnDelete")
+        page.click("#btnTemplate")
+        page.click("#setDelete")
+        page.click("#modal [data-ok]")
         page.wait_for_function(f"() => ![...document.querySelectorAll('#tplList .tplname')].some(e => e.textContent === '{name}')", timeout=15000)
         check(True, "template deleted")
 

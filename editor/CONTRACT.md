@@ -89,3 +89,22 @@ Loads `/fonts/fonts.css`, `/vendor/fabric.mjs`, `/shared/fill.js`, then sets `wi
 Textbox props `bgFill` (colour), `bgPadX` (default 14), `bgPadY` (default 8), `bgRadius` draw a padded box hugging the
 text. `syncPills(canvas, fabric)` from fill.js (re)creates these helper rects (flag `_pill`, excludeFromExport, not
 selectable, never saved); applyStory calls it; the editor must call it after load and after any text/position/size change.
+
+## Posters (generated news posters shown in the editor, added round 3)
+D1 table `posters`: `id TEXT PK` (`p_` + 10 base36), `headline, kicker, category, source, date TEXT`, `story TEXT (JSON)`,
+`template_id, template_name, engine TEXT` ('editor'|'html'), `file_key TEXT` (R2 `posters/<id>.jpg`), `size INTEGER`,
+`created_at TEXT` (ISO). Var `POSTER_TTL_HOURS` (default 10, 0 = keep forever): expired posters (row + R2 object) are
+deleted lazily on every GET /api/posters (same rule as the production Worker).
+
+| method + path | body / query | response |
+|---|---|---|
+| POST /api/posters | `{story, template_id, template_name, engine, image: "data:image/jpeg;base64,..."}` (JPEG only, ≤ 3 MB) | `{id, url}` |
+| GET /api/posters | `?limit=` (default 100) | `[{id, headline, kicker, category, source, date, template_id, template_name, engine, size, created_at, url}]` newest first |
+| GET /api/posters/:id | | same + `story` (object) |
+| DELETE /api/posters/:id | | `{ok:true}` |
+| DELETE /api/posters | | `{ok:true, deleted:n}` (clear all) |
+| GET /posters/:id.jpg | | JPEG bytes (auth like /uploads) |
+
+Script `tpf/news_to_editor.py` (pipeline side, local): stories → render with `--renderer editor` + live editor templates →
+POST each JPEG to /api/posters (Bearer API_TOKEN). Story sources: the production posters Worker (READ ONLY, like
+make_tpf.py does today) or `--json file`.

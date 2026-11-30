@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = (process.argv[2] || 'http://127.0.0.1:8790').replace(/\/$/, '');
+const BASE = (process.argv.slice(2).find((a) => !a.startsWith('--')) || 'http://127.0.0.1:8790').replace(/\/$/, '');
 const ORIGIN = new URL(BASE).origin;
 const here = dirname(fileURLToPath(import.meta.url));
 const devVars = join(here, '..', '.dev.vars');
@@ -15,6 +15,8 @@ const vars = Object.fromEntries(
 );
 const PASSWORD = vars.EDITOR_PASSWORD;
 const TOKEN = vars.API_TOKEN;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TTL_MODE = process.argv.includes('--ttl'); // run only the TTL check; start the server with --var POSTER_TTL_HOURS:0.0003
 if (!PASSWORD || !TOKEN) { console.error('FAIL: EDITOR_PASSWORD / API_TOKEN not set in .dev.vars'); process.exit(1); }
 
 let cookie = '';
@@ -60,6 +62,28 @@ const CANVAS = { version: '6.0.0', width: 1080, height: 1350, objects: [
 ] };
 
 const created = [];
+
+const JPEG_TINY = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+const jpegUrl = (buf) => `data:image/jpeg;base64,${Buffer.from(buf).toString('base64')}`;
+const STORY = { headline: '  Big   news  ' + 'x'.repeat(400), kicker: 'Breaking', category: 'politics', source: 'BBC', date: '2026-11-30', summary: 'hi' };
+const postBody = (over = {}) => ({ story: STORY, template_id: 't_abc', template_name: 'Quote', engine: 'editor', image: jpegUrl(JPEG_TINY), ...over });
+let pid = null;
+
+if (TTL_MODE) {
+  // Needs the server started with --var POSTER_TTL_HOURS:0.0003 (about 1 s). Run: node test/smoke.mjs <base> --ttl
+  const lr = await json('POST', '/api/login', { body: { password: PASSWORD }, auth: false });
+  cookie = (lr.headers.get('set-cookie') || '').split(';')[0];
+  await check('poster TTL: expired poster removed from list, get and image', async () => {
+    const c = await json('POST', '/api/posters', { body: postBody() });
+    expectStatus(c, 200, 'create');
+    await sleep(2000);
+    const l = await json('GET', '/api/posters');
+    expect(!l.data.some((x) => x.id === c.data.id), 'expired poster still listed');
+    expectStatus(await json('GET', '/api/posters/' + c.data.id), 404, 'get expired');
+    expectStatus(await call('GET', c.data.url), 404, 'image expired');
+  });
+  printAndExit();
+}
 
 // ---- auth
 await check('401 without auth on /api/templates', async () => {
@@ -263,6 +287,85 @@ await check('same-origin POST with cookie accepted', async () => {
   created.push(r.data.id);
 });
 
+// ---- posters (pipeline news posters)
+
+await check('poster: 401 without auth', async () => {
+  expectStatus(await json('POST', '/api/posters', { body: postBody(), auth: false }), 401, 'unauth post');
+});
+
+await check('poster: create (JPEG) returns id and url', async () => {
+  const r = await json('POST', '/api/posters', { body: postBody() });
+  expectStatus(r, 200, 'create poster');
+  expect(/^p_[a-z0-9]{10}$/.test(r.data.id) && r.data.url === `/posters/${r.data.id}.jpg`, `bad response ${JSON.stringify(r.data)}`);
+  pid = r.data.id;
+});
+
+await check('poster: list shows it newest-first, derived headline trimmed to 300, no story', async () => {
+  const r = await json('GET', '/api/posters');
+  expectStatus(r, 200, 'list posters');
+  const p = r.data.find((x) => x.id === pid);
+  expect(p, 'poster not listed');
+  expect(p.headline.length === 300 && !p.headline.includes('  '), `headline not normalised (${p.headline.length})`);
+  expect(p.kicker === 'Breaking' && p.engine === 'editor' && p.size === JPEG_TINY.length, 'fields wrong');
+  expect(!('story' in p), 'list leaks story');
+});
+
+await check('poster: limit parameter', async () => {
+  const r = await json('GET', '/api/posters?limit=1');
+  expectStatus(r, 200, 'limit');
+  expect(r.data.length === 1, `expected 1, got ${r.data.length}`);
+});
+
+await check('poster: get one returns story object', async () => {
+  const r = await json('GET', `/api/posters/${pid}`);
+  expectStatus(r, 200, 'get poster');
+  expect(r.data.story?.source === 'BBC' && r.data.url, 'story missing');
+});
+
+await check('poster: image served as image/jpeg with same bytes', async () => {
+  const g = await call('GET', `/posters/${pid}.jpg`);
+  expect(g.status === 200, `status ${g.status}`);
+  expect(g.headers.get('content-type') === 'image/jpeg', `content-type ${g.headers.get('content-type')}`);
+  const bytes = Buffer.from(await g.res.arrayBuffer());
+  expect(bytes.equals(JPEG_TINY), 'bytes differ');
+});
+
+await check('poster: image requires auth', async () => {
+  expectStatus(await call('GET', `/posters/${pid}.jpg`, { auth: false }), 401, 'unauth image');
+});
+
+await check('poster: rejects PNG, non-JPEG bytes, bad base64, bad engine, oversize image, oversize story', async () => {
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ image: 'data:image/png;base64,' + JPEG_TINY.toString('base64') }) }), 400, 'png');
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ image: 'data:image/jpeg;base64,' + Buffer.from('not a jpeg').toString('base64') }) }), 415, 'non-jpeg bytes');
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ image: 'data:image/jpeg;base64,@@@@' }) }), 400, 'bad base64');
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ engine: 'magic' }) }), 400, 'engine');
+  const big = Buffer.alloc(3 * 1024 * 1024 + 1); JPEG_TINY.copy(big);
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ image: jpegUrl(big) }) }), 413, 'oversize image');
+  expectStatus(await json('POST', '/api/posters', { body: postBody({ story: { headline: 'h', pad: 'a'.repeat(210 * 1024) } }) }), 413, 'oversize story');
+});
+
+await check('poster: cross-origin POST rejected', async () => {
+  expectStatus(await json('POST', '/api/posters', { body: postBody(), headers: { Origin: 'https://evil.example' } }), 403, 'cross-origin poster');
+});
+
+await check('poster: delete one, then 404 for get, image and delete', async () => {
+  expectStatus(await json('DELETE', `/api/posters/${pid}`), 200, 'delete one');
+  expectStatus(await json('GET', `/api/posters/${pid}`), 404, 'get after delete');
+  expectStatus(await call('GET', `/posters/${pid}.jpg`), 404, 'image after delete');
+  expectStatus(await json('DELETE', `/api/posters/${pid}`), 404, 'second delete');
+  expectStatus(await json('GET', '/api/posters/not-an-id'), 404, 'bad id');
+});
+
+await check('poster: clear all (DELETE /api/posters)', async () => {
+  await json('POST', '/api/posters', { body: postBody() });
+  await json('POST', '/api/posters', { body: postBody() });
+  const r = await json('DELETE', '/api/posters');
+  expectStatus(r, 200, 'clear all');
+  expect(r.data.ok && r.data.deleted >= 2, `deleted=${r.data?.deleted}`);
+  const l = await json('GET', '/api/posters');
+  expect(l.data.length === 0, `${l.data.length} posters left`);
+});
+
 // ---- cleanup and logout
 for (const id of created) await json('DELETE', `/api/templates/${id}`);
 
@@ -279,10 +382,11 @@ await check('unknown API path -> 404 JSON', async () => {
   expect(r.data?.error, 'no error body');
 });
 
-// ---- report
-const failed = results.filter((r) => !r.ok);
-for (const r of results) {
-  console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  [${r.detail}]` : ''}${!r.ok ? `\n      ${r.detail}` : ''}`);
+function printAndExit() {
+  const failed = results.filter((r) => !r.ok);
+  for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  [${r.detail}]` : ''}${!r.ok ? `\n      ${r.detail}` : ''}`);
+  console.log(`\n${results.length - failed.length}/${results.length} passed`);
+  process.exit(failed.length ? 1 : 0);
 }
-console.log(`\n${results.length - failed.length}/${results.length} passed`);
-process.exit(failed.length ? 1 : 0);
+
+printAndExit();
