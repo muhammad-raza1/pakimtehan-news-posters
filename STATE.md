@@ -64,6 +64,13 @@ Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old pos
   headers: 1,000 requests/day, but only ~8,000 tokens/MIN (7,000 input for vision), so the writer sends Groq a short list (4 posters), the fact-check one poster per
   request, and photo calls are paced 13 s apart. Used as a fallback, not the main writer.
 
+## TPF editor (branch `automation-bot`, 30 Nov, LOCAL ONLY, not pushed/deployed)
+- `editor/`: own Canva-like template editor (Fabric.js, Cloudflare Worker + D1 + R2, runs with `cd editor && npm run dev` on :8790).
+  Client designs templates visually; `tpf/renderer.py` (`--renderer editor` in make_tpf.py) renders them with the SAME
+  `editor/public/shared/fill.js` in headless Chromium, falling back to the HTML designs per poster. Default stays `html`.
+- 7 starter templates = ports of the current TPF designs (`editor/seed/`). Tests: 46 unit, smoke 32/32, e2e 34/34.
+- Use installed wrangler 4.136 (`npx` 4.169 segfaults on reload here). Next: Instagram posting on main after the token test.
+
 ## Branches
 - `main` only is used now. `daily-posters-test` (old test output) is no longer written; can be deleted.
   Tag `archive/daily-posters` keeps the 12 Nov routine output.

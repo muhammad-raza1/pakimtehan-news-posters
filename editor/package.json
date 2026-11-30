@@ -1,0 +1,13 @@
+{
+  "name": "tpf-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && wrangler dev --local --port 8790",
+    "db:init": "wrangler d1 execute tpf-editor --local --file schema.sql"
+  },
+  "dependencies": {
+    "fabric": "^6.7.1"
+  }
+}

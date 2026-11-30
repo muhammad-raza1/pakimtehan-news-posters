@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TPF render</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<script type="module">
+// Headless render page used by tpf/editor_render.py. Loads the same fill.js the editor preview uses, so the
+// pipeline output matches what the client sees. Python serves every path via Playwright routing (no server).
+// Contract: window.renderPoster(templateJson, story) -> { png, regions, missing, errors }. Never hangs: errors are returned.
+(async () => {
+  try {
+    const fabric = await import('/vendor/fabric.mjs');
+    const fill = await import('/shared/fill.js');
+    const { W, H, applyStory, regions } = fill;
+
+    window.renderPoster = async (templateJson, story) => {
+      const out = { png: null, regions: {}, missing: [], errors: [] };
+      const el = document.createElement('canvas');
+      const canvas = new fabric.StaticCanvas(el, { width: W, height: H, enableRetinaScaling: false });
+      try {
+        await canvas.loadFromJSON(typeof templateJson === 'string' ? JSON.parse(templateJson) : templateJson);
+        const r = await applyStory(canvas, story || {}, fabric);
+        out.missing = r.missing;
+        out.errors = r.errors;
+        out.regions = regions(canvas);
+        out.png = canvas.toDataURL({ format: 'png', multiplier: 1 });
+      } catch (e) {
+        out.errors.push(String((e && e.message) || e));
+      } finally {
+        canvas.dispose();
+      }
+      return out;
+    };
+    window.renderReady = true;
+  } catch (e) {
+    window.renderError = String((e && e.message) || e);
+    window.renderReady = 'error';
+  }
+})();
+</script>
+</body>
+</html>

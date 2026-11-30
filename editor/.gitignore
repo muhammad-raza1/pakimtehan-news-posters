@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+public/vendor/
+public/fonts/
+public/assets/
+public/samples.json

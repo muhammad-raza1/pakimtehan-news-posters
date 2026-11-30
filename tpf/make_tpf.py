@@ -25,8 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape  # noqa: E402
 from PIL import Image  # noqa: E402
-from render import JPEG_OPTS, headline_html, launch_chromium, to_uri  # noqa: E402
-from playwright.sync_api import sync_playwright  # noqa: E402
+import tpf.renderer as renderer  # noqa: E402
 
 DESIGNS = ["tpf-breaking", "tpf-cover", "tpf-type", "tpf-light", "tpf-quote", "tpf-stat"]
 env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]))
@@ -87,6 +86,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=100)
     ap.add_argument("--json", help="render a local JSON list instead of reading the Worker")
+    ap.add_argument("--renderer", choices=["html", "editor"], default="html",
+                    help="html: HTML templates (default). editor: templates from the TPF editor (falls back to html per poster)")
+    ap.add_argument("--templates", help="editor templates: editor URL (/api/export) or a JSON export file; default editor/seed/seeds.json")
     args = ap.parse_args()
 
     work = HERE / "work"
@@ -102,25 +104,13 @@ def main():
     out_dir = HERE / "out" / date
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    used = Counter()
-    with sync_playwright() as pw:
-        browser = launch_chromium(pw)
-        page = browser.new_page(viewport={"width": 1080, "height": 1350}, device_scale_factor=1)
-        for i, p in enumerate(posters, 1):
-            has_photo = bool(p.get("image")) and Path(p["image"]).exists()
-            t = p["template"] if p.get("template") in DESIGNS else choose(p, has_photo, used)
-            used[t] += 1
-            data = dict(p, headline_html=headline_html(p), image=to_uri(p["image"], work) if has_photo else None)
-            html = env.get_template(f"{t}.html").render(p=data, root=ROOT.as_uri())
-            hp = out_dir / f"{i:02d}-{t}.html"
-            hp.write_text(html, encoding="utf-8")
-            page.goto(hp.as_uri(), wait_until="networkidle")
-            page.wait_for_selector("body[data-ready='1']", timeout=15000)
-            img = out_dir / f"{i:02d}-{t}.jpg"
-            Image.open(io.BytesIO(page.screenshot(type="png"))).convert("RGB").save(img, "JPEG", **JPEG_OPTS)
-            hp.unlink()
-            print(f"{img.name}  <- {p.get('headline', '')[:70]}")
-        browser.close()
+    for p in posters:  # a photo that is not on disk means no photo, as before
+        if p.get("image") and not Path(p["image"]).exists():
+            p["image"] = None
+    names = [f"{i:02d}" for i in range(1, len(posters) + 1)]
+    results = renderer.render(posters, out_dir, work, names=names, engine=args.renderer, templates=args.templates)
+    for r in results:
+        print(f"{Path(r['file']).name}  [{r['engine']}]  <- {(r.get('headline') or '')[:70]}")
     print(f"\n{len(posters)} posters in {out_dir}")
 
 

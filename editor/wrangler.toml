@@ -1,0 +1,32 @@
+# TPF poster editor Worker (tpf-editor). LOCAL ONLY for now: nothing here is deployed.
+#
+# Run locally:
+#   cd editor && npm install && npm run build      # generates public/vendor, public/fonts, public/assets, samples.json
+#   cp .dev.vars.example .dev.vars                  # then fill EDITOR_PASSWORD, SESSION_SECRET, API_TOKEN (photo keys optional)
+#   npx wrangler dev --local --port 8790
+#   node test/smoke.mjs                             # runs against http://127.0.0.1:8790
+#
+# Before any deploy: `wrangler d1 create tpf-editor` and `wrangler r2 bucket create tpf-editor-uploads`,
+# then paste the real database_id below. The placeholder id is only used by --local.
+name = "tpf-editor"
+main = "src/worker.js"
+compatibility_date = "2026-09-28" # newest the local workerd (wrangler 4.136) supports; bump to 2026-11-01 after upgrading wrangler
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/uploads/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tpf-editor"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "tpf-editor-uploads"
+
+# schema.sql and seeds are imported as modules (text / JSON).
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]

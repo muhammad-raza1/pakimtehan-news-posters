@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>TPF editor</title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/editor.css">
+</head>
+<body>
+  <div id="login" class="overlay" hidden>
+    <form id="loginForm" class="loginbox">
+      <h1>TPF editor</h1>
+      <label>Password <input id="loginPw" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p id="loginErr" class="err" role="alert"></p>
+    </form>
+  </div>
+
+  <header class="top">
+    <strong class="brand">TPF editor</strong>
+    <div class="tools" role="toolbar" aria-label="Editor tools">
+      <button id="btnSave" title="Save (Ctrl+S)">Save</button>
+      <span id="dirty" class="dirty" aria-live="polite">Saved</span>
+      <button id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="btnRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <span class="sep" aria-hidden="true"></span>
+      <label class="inline">Bind text to
+        <select id="addField"></select>
+      </label>
+      <button type="button" data-add="text">Add text</button>
+      <button type="button" data-add="frame">Photo frame</button>
+      <button type="button" data-add="rect">Rectangle</button>
+      <button type="button" data-add="line">Line</button>
+      <button type="button" data-add="grad-top">Gradient top</button>
+      <button type="button" data-add="grad-bottom">Gradient bottom</button>
+      <button type="button" data-add="logo-white">Logo white</button>
+      <button type="button" data-add="logo-black">Logo black</button>
+      <button type="button" id="btnUpload">Upload image</button>
+      <input type="file" id="fileUpload" accept="image/png,image/jpeg,image/webp" hidden>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" id="btnEdit" aria-pressed="true">Edit</button>
+      <button type="button" id="btnPreview" aria-pressed="false">Preview</button>
+      <span class="grow"></span>
+      <button type="button" id="btnLogout">Sign out</button>
+    </div>
+  </header>
+
+  <main class="cols">
+    <aside class="left" aria-label="Template library">
+      <div class="pane-head"><h2>Templates</h2></div>
+      <div class="btnrow">
+        <button type="button" id="btnNew">New</button>
+        <button type="button" id="btnDup">Duplicate</button>
+        <button type="button" id="btnRename">Rename</button>
+        <button type="button" id="btnDelete" class="danger">Delete</button>
+      </div>
+      <ul id="tplList" class="tpllist" aria-label="Templates"></ul>
+      <details id="settings" open>
+        <summary>Template settings</summary>
+        <label>Name <input id="sName" type="text"></label>
+        <label class="chk"><input id="sPub" type="checkbox"> Published (the pipeline may use it)</label>
+        <label class="chk"><input id="sNeedsPhoto" type="checkbox"> Needs a photo</label>
+        <label>Use for
+          <select id="sUse">
+            <option value="any">any</option>
+            <option value="quote">quote</option>
+            <option value="stat">stat</option>
+            <option value="breaking">breaking</option>
+            <option value="no_photo">no_photo</option>
+          </select>
+        </label>
+        <label>Notes <textarea id="sNotes" rows="3"></textarea></label>
+      </details>
+    </aside>
+
+    <section class="center">
+      <div id="editView" class="view">
+        <div class="zoombar">
+          <button type="button" id="zOut" aria-label="Zoom out">&minus;</button>
+          <span id="zoomLabel" aria-live="polite">100%</span>
+          <button type="button" id="zIn" aria-label="Zoom in">+</button>
+          <button type="button" id="zFit">Fit</button>
+          <span class="sep" aria-hidden="true"></span>
+          <label class="inline">Background <input id="bgColor" type="color" value="#000000"></label>
+          <span id="bgSwatches" class="swatches"></span>
+        </div>
+        <div id="stage" class="stage"><canvas id="c" aria-label="Poster canvas, 1080 by 1350"></canvas></div>
+      </div>
+
+      <div id="previewView" class="view" hidden>
+        <div class="pvbar">
+          <label class="inline">Sample story <select id="pvSample"></select></label>
+          <button type="button" id="pvRender" class="primary">Render</button>
+          <button type="button" id="pvDownload">Download PNG</button>
+          <span id="pvPhoto" class="muted">Preview photo: none</span>
+          <button type="button" id="pvClearPhoto">Clear photo</button>
+        </div>
+        <details class="pvjson">
+          <summary>Paste story JSON instead</summary>
+          <textarea id="pvJson" rows="5" aria-label="Story JSON" placeholder='{"headline": "...", "kicker": "..."}'></textarea>
+        </details>
+        <div id="pvStage" class="pvstage"><canvas id="previewCanvas" aria-label="Preview"></canvas></div>
+        <div id="pvReport" class="report"></div>
+      </div>
+    </section>
+
+    <aside class="right" aria-label="Properties and layers">
+      <nav id="tabs" class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="props" aria-selected="true">Properties</button>
+        <button type="button" role="tab" data-tab="layers" aria-selected="false">Layers</button>
+        <button type="button" role="tab" data-tab="photos" aria-selected="false">Photos</button>
+      </nav>
+
+      <div id="tab-props" class="tabpanel">
+        <div id="propsBody"></div>
+      </div>
+
+      <div id="tab-layers" class="tabpanel" hidden>
+        <div id="layerOps" class="btnrow">
+          <button type="button" data-op="up" aria-label="Move up">Up</button>
+          <button type="button" data-op="down" aria-label="Move down">Down</button>
+          <button type="button" data-op="front" aria-label="Bring to front">Front</button>
+          <button type="button" data-op="back" aria-label="Send to back">Back</button>
+        </div>
+        <ul id="layerList" class="layers" aria-label="Layers top to bottom"></ul>
+      </div>
+
+      <div id="tab-photos" class="tabpanel" hidden>
+        <form id="photoSearch" class="stack">
+          <label>Search stock photos <input id="photoQ" type="search" placeholder="e.g. london skyline"></label>
+          <div class="btnrow">
+            <select id="photoProvider" aria-label="Photo provider">
+              <option value="all">All providers</option>
+              <option value="unsplash">Unsplash</option>
+              <option value="pexels">Pexels</option>
+              <option value="pixabay">Pixabay</option>
+            </select>
+            <button type="submit" class="primary">Search</button>
+          </div>
+        </form>
+        <div id="photoGrid" class="pgrid"></div>
+
+        <hr>
+        <form id="articleForm" class="stack">
+          <label>Photo from news article (link)
+            <input id="articleUrl" type="url" placeholder="https://...">
+          </label>
+          <p id="articleWarn" class="warn"></p>
+          <button type="submit">Find article photo</button>
+        </form>
+        <div id="articleResult"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <script type="module" src="/editor.js"></script>
+</body>
+</html>

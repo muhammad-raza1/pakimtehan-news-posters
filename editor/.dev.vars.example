@@ -1,0 +1,11 @@
+# Copy to .dev.vars (gitignored) and fill in. Local `wrangler dev` reads this file.
+# Password for the editor login page.
+EDITOR_PASSWORD=
+# Random string (>= 32 chars) that signs session cookies. e.g. openssl rand -hex 32
+SESSION_SECRET=
+# Bearer token for the pipeline (Authorization: Bearer <API_TOKEN>). e.g. openssl rand -hex 24
+API_TOKEN=
+# Optional photo libraries. Providers without a key are skipped.
+UNSPLASH_ACCESS_KEY=
+PEXELS_API_KEY=
+PIXABAY_API_KEY=
