@@ -108,3 +108,43 @@ deleted lazily on every GET /api/posters (same rule as the production Worker).
 Script `tpf/news_to_editor.py` (pipeline side, local): stories → render with `--renderer editor` + live editor templates →
 POST each JPEG to /api/posters (Bearer API_TOKEN). Story sources: the production posters Worker (READ ONLY, like
 make_tpf.py does today) or `--json file`.
+
+## Instagram publishing (TPF)
+
+Tables (migrations/0003_tpf_instagram.sql, mirrored in schema.sql; tpf_posts is unchanged):
+`tpf_ig` (id = tpf_posts.id, container_id, permalink, attempts, posted_at, updated_at) and
+`tpf_settings` (key/value; key `ig_token` = JSON `{token, refreshed_at, expires_at}`, Unix ms).
+Status flow for tpf_posts now also allows `failed -> approved` (retry). Publishing from `pending` or
+`failed` moves the row to `approved` first and clears `error`.
+
+Secrets / vars: `IG_ACCESS_TOKEN` (secret, initial long-lived token), `IG_USER_ID` (default `me`),
+`IG_API_VERSION` (default `v24.0`), `IG_GRAPH_BASE` (default `https://graph.instagram.com`), `IG_DRY_RUN=1`
+(no Graph calls: media id `dryrun-<ms>`, permalink null, post still becomes `posted`). The token in use is the
+stored `ig_token` if present, else `IG_ACCESS_TOKEN`. The hourly cron refreshes the stored token when it is
+older than 7 days (or once, when only `IG_ACCESS_TOKEN` is set); refresh errors are logged, never thrown.
+
+Publish: caption = caption + blank line + hashtags, trailing hashtags dropped until <= 2200 chars.
+image_url = `<PUBLIC_BASE_URL or request origin>/i/<r2_key>` and must be https unless IG_DRY_RUN=1.
+Steps: create container (`POST {graph}/{ver}/{user}/media`, form fields image_url, caption, alt_text = headline
+<= 1000), poll `GET {graph}/{ver}/{container}?fields=status_code,status` every 2 s for up to 30 s until FINISHED,
+`POST .../{user}/media_publish` (creation_id), then `GET .../{media}?fields=permalink` (best effort).
+Failure sets tpf_posts.status `failed` with `error` = the Graph message (token redacted). Double publish is
+refused (409) by a posted status or a `posted_at` in tpf_ig. The approved -> publishing claim is a compare-and-swap
+on updated_at.
+
+| method + path | auth | body / query | response |
+|---|---|---|---|
+| POST /api/tpf/posts/:id/publish | Bearer TPF_API_TOKEN | | 200 post row (`status` posted, `ig_media_id`, `permalink`, `attempts`); 409 already posted / wrong status; 502 `{error}` on Graph failure (row now failed); 400 no https image_url; 503 no token |
+| GET /api/tpf/ig/status | Bearer TPF_API_TOKEN | | `{configured, dry_run, account:{id,username}\|null, quota:{used,total}\|null, token:{refreshed_at,expires_at}\|null, error?}` (never the token) |
+| GET /api/ig/posts?status= | session cookie | | same rows as GET /api/tpf/posts, newest first, limit 100 |
+| PATCH /api/ig/posts/:id | session cookie | `{caption?, hashtags?, status?}` status only `approved` or `rejected` | post row; 409 caption/hashtags of a posted post, or invalid transition |
+| POST /api/ig/posts/:id/publish | session cookie | | same as the Bearer publish |
+| GET /api/ig/status | session cookie | | same as the Bearer status |
+
+Every post row returned by the TPF and IG routes has `image_url`, `hashtags` (array), `permalink` (or null) and
+`attempts`. The Bearer PATCH /api/tpf/posts/:id also accepts `hashtags` now (same rules).
+
+Tests: `node test/ig_mock.mjs 9911` (fake Graph; caption containing FAILME fails), then start the Worker with
+`IG_GRAPH_BASE=http://127.0.0.1:9911` and `IG_ACCESS_TOKEN`, then
+`TPF_API_TOKEN=... node test/ig_smoke.mjs http://127.0.0.1:8791`. The fixture JPEG is generated with Pillow
+(see the header of test/ig_smoke.mjs).

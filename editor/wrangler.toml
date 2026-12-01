@@ -15,7 +15,11 @@ compatibility_date = "2026-09-28" # newest the local workerd (wrangler 4.136) su
 [assets]
 directory = "public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/uploads/*", "/posters/*"]
+run_worker_first = ["/api/*", "/uploads/*", "/posters/*", "/i/*"]
+
+# Hourly: scheduled() sends workflow_dispatch to .github/workflows/tpf-hourly.yml (secret GH_DISPATCH_TOKEN).
+[triggers]
+crons = ["0 * * * *"]
 
 [[d1_databases]]
 binding = "DB"
@@ -34,3 +38,13 @@ globs = ["**/*.sql"]
 [vars]
 # Posters are deleted this many hours after creation (lazy cleanup on list). 0 = keep forever.
 POSTER_TTL_HOURS = "10"
+# TPF (secrets, set with `wrangler secret put`): TPF_API_TOKEN (Bearer for /api/tpf/*), GH_DISPATCH_TOKEN
+# (fine-grained PAT, Actions: write). Optional vars: PUBLIC_BASE_URL (https origin used in image_url,
+# defaults to the request origin), GH_REPO, GH_REF (branch that holds tpf-hourly.yml).
+# Instagram (secret IG_ACCESS_TOKEN, `wrangler secret put`; the stored token is refreshed hourly by the cron).
+# Optional vars, set in .dev.vars for local runs: IG_USER_ID (default me), IG_API_VERSION (default v24.0),
+# IG_GRAPH_BASE (default https://graph.instagram.com, tests point it at a mock), IG_DRY_RUN=1 (no Graph calls).
+GH_REPO = "muhammad-raza1/pakimtehan-news-posters"
+GH_REF = "main"
+# tpf-hourly.yml does not exist yet: the hourly cron only refreshes the Instagram token. Remove when it does.
+DEV_SKIP_DISPATCH = "1"

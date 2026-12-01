@@ -1,10 +1,13 @@
 """The Prime Feed (TPF): render Instagram posters (1080x1350, 4:5) from the SAME stories the Pak Imtehan run wrote.
 
-LOCAL ONLY: reads posters from the Cloudflare Worker (read-only) and never writes back, never uploads, never posts.
+Reads posters from the news Worker (read-only) and never writes back there, never posts to Instagram.
+With --upload each rendered poster is stored in the TPF Worker (tpf/tpf_store.py, env TPF_WORKER_URL and
+TPF_API_TOKEN) and its public image_url is printed; a story_url already stored is skipped.
 
     python tpf/make_tpf.py                    # every poster currently in the Worker -> tpf/out/<date>/
     python tpf/make_tpf.py --limit 6          # only the first 6
     python tpf/make_tpf.py --json file.json   # render posters from a local JSON list instead (images = local paths)
+    python tpf/make_tpf.py --upload           # render, then store each poster in the TPF Worker
 
 Reuses the story text, photo, figure and quote already checked by the fact-check gate. It does not call any AI.
 Designs (tpf/templates): breaking, cover, type, light, quote, stat. Black, white and silver only, from the TPF logo.
@@ -14,9 +17,11 @@ import base64
 import io
 import json
 import os
+import re
 import sys
 import urllib.request
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape  # noqa: E402
 from PIL import Image  # noqa: E402
+import tpf.caption as captions  # noqa: E402
 import tpf.renderer as renderer  # noqa: E402
 
 DESIGNS = ["tpf-breaking", "tpf-cover", "tpf-type", "tpf-light", "tpf-quote", "tpf-stat"]
@@ -82,6 +88,79 @@ def from_worker(work: Path, limit):
     return out
 
 
+MAX_CAPTION = 2200  # Instagram caption limit, also enforced by the Worker
+MAX_HASHTAGS = 30
+
+
+def story_url(p):
+    """The article the poster is about: story_url, else the first http(s) link or source."""
+    cands = [p.get("story_url"), *(p.get("links") or []), *[(s or {}).get("url") for s in p.get("sources") or []]]
+    return next((u.strip() for u in cands if isinstance(u, str) and u.strip().startswith(("http://", "https://"))), None)
+
+
+def iso_date(p):
+    """YYYY-MM-DD for the post (the Worker's id is sha1(story_url|date)): the story date, the Worker id's date, else today UTC."""
+    for raw in (p.get("date"), str(p.get("id") or "")[:10]):
+        raw = str(raw or "").strip()
+        for fmt in ("%Y-%m-%d", "%d %B %Y", "%d %b %Y", "%B %d, %Y"):
+            try:
+                return datetime.strptime(raw, fmt).date().isoformat()
+            except ValueError:
+                pass
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+_CFG = None
+
+
+def _cfg():
+    """The Instagram rules, read once."""
+    global _CFG
+    if _CFG is None:
+        _CFG = captions.load_config()
+    return _CFG
+
+
+def hashtags(p):
+    """Brand, category and topical tags (tpf/caption.py, rules in tpf/config/instagram.yaml)."""
+    return captions.build_hashtags(p, _cfg())
+
+
+def caption(p):
+    """The caption without hashtags (tpf/caption.py): admin caption, else headline + summary + source + CTA, cut to the Instagram limit."""
+    text = captions.build_caption(p, _cfg())
+    return text if len(text) <= MAX_CAPTION else text[: MAX_CAPTION - 1].rstrip() + "…"
+
+
+def upload(posters, results):
+    """Store each rendered poster in the TPF Worker; prints its public image_url. Returns the number stored."""
+    import tpf.tpf_store as tpf_store
+
+    stored = 0
+    for p, r in zip(posters, results):
+        name = Path(r["file"]).name
+        url = story_url(p)
+        enc = r.get("encoded")
+        if not url:
+            print(f"skip {name}: no story_url (no http(s) link in story_url, links or sources)")
+            continue
+        if not enc:
+            raise SystemExit(f"{name}: no encode_instagram result, cannot upload")
+        meta = {
+            "story_url": url, "date": iso_date(p), "headline": r.get("headline") or p.get("headline") or "",
+            "caption": caption(p), "hashtags": hashtags(p), "design": r.get("template") or p.get("template") or "",
+            "renderer": r.get("engine") or "html", "width": enc["width"], "height": enc["height"],
+            "bytes": enc["bytes"], "sha256": enc["sha256"],
+        }
+        res = tpf_store.upload(meta, enc["path"])
+        if res.get("duplicate"):
+            print(f"skip {name}: story already stored ({res.get('status') or 'exists'})  {res.get('image_url') or ''}".rstrip())
+            continue
+        stored += 1
+        print(f"{name}  {res['image_url']}")
+    return stored
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=100)
@@ -89,7 +168,11 @@ def main():
     ap.add_argument("--renderer", choices=["html", "editor"], default="html",
                     help="html: HTML templates (default). editor: templates from the TPF editor (falls back to html per poster)")
     ap.add_argument("--templates", help="editor templates: editor URL (/api/export) or a JSON export file; default editor/seed/seeds.json")
+    ap.add_argument("--upload", action="store_true",
+                    help="store each rendered poster in the TPF Worker (env TPF_WORKER_URL, TPF_API_TOKEN) and print its image_url")
     args = ap.parse_args()
+    if args.upload and not (os.environ.get("TPF_WORKER_URL") and os.environ.get("TPF_API_TOKEN")):
+        sys.exit("--upload needs TPF_WORKER_URL and TPF_API_TOKEN in the environment")
 
     work = HERE / "work"
     work.mkdir(exist_ok=True)
@@ -112,6 +195,8 @@ def main():
     for r in results:
         print(f"{Path(r['file']).name}  [{r['engine']}]  <- {(r.get('headline') or '')[:70]}")
     print(f"\n{len(posters)} posters in {out_dir}")
+    if args.upload:
+        print(f"\n{upload(posters, results)} of {len(posters)} posters stored in the TPF Worker")
 
 
 if __name__ == "__main__":

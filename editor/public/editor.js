@@ -14,6 +14,7 @@ import { initPhotos } from './js/photos.js';
 import { initPreview, renderPreview } from './js/preview.js';
 import { openMenu, closeMenu, menuOpenFor, closeModal, confirmDialog } from './js/modal.js';
 import { initPosters, loadPosters, showPosters, closeLightbox } from './js/posters.js';
+import { initInstagram, showInstagram } from './js/instagram.js';
 
 let booted = false;
 let saving = false;
@@ -34,8 +35,10 @@ function showSection(name) {
   section = name;
   $('#secTemplates').hidden = name !== 'templates';
   $('#secPosters').hidden = name !== 'posters';
+  $('#secInstagram').hidden = name !== 'instagram';
   $$('#sections [data-section]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.section === name)));
   showPosters(name === 'posters');
+  showInstagram(name === 'instagram');
   if (name === 'templates' && !$('#editView').hidden) fitZoom();
 }
 
@@ -261,6 +264,7 @@ async function boot() {
   initPhotos();
   await initPreview();
   initPosters({ openTemplate, showTemplates: () => showSection('templates') });
+  initInstagram();
   window.__tpf = { canvas: app.canvas, fabric, state: app, save, openTemplate, newTemplate, snapshot, loadJSON, resetHistory, syncSettings, refreshLibrary, loadPosters, showSection };
   try {
     await api('/api/me', { quiet: true });

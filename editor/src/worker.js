@@ -710,6 +710,546 @@ async function posterImage(env, id) {
   });
 }
 
+// ---------- TPF Instagram queue (tpf_posts, contract in migrations/0002_tpf_posts.sql)
+// Machine API only: every /api/tpf/* call needs "Authorization: Bearer <TPF_API_TOKEN>" (Worker secret).
+// Images live in R2 at tpf/<date>/<id>.jpg and are served publicly at /i/tpf/<date>/<id>.jpg for Instagram.
+const TPF_KEY = /^tpf\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{40}\.jpg$/;
+const TPF_ID = /^[a-f0-9]{40}$/;
+const TPF_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TPF_W = 1080;
+const TPF_H = 1350;
+const TPF_STATUSES = new Set(['pending', 'approved', 'rejected', 'posted', 'failed']);
+const TPF_RENDERERS = new Set(['html', 'editor']);
+// Allowed status changes (contract): pending -> approved -> posted, pending -> rejected, approved -> failed,
+// failed -> approved (retry of a failed Instagram publish).
+const TPF_NEXT = { pending: ['approved', 'rejected'], approved: ['posted', 'failed'], rejected: [], posted: [], failed: ['approved'] };
+const TPF_PATCH_FIELDS = new Set(['status', 'caption', 'hashtags', 'ig_media_id', 'error']);
+const TPF_UI_PATCH_FIELDS = new Set(['status', 'caption', 'hashtags']); // session UI: no ig_media_id or error
+const TPF_UI_STATUSES = new Set(['approved', 'rejected']);
+const TPF_SELECT = 'SELECT p.*, i.permalink AS permalink, COALESCE(i.attempts, 0) AS attempts FROM tpf_posts p LEFT JOIN tpf_ig i ON i.id = p.id';
+const MAX_CAPTION = 2200; // Instagram caption limit
+const MAX_HASHTAGS = 30; // Instagram hashtag limit
+const MAX_TPF_BODY = MAX_UPLOAD + 64 * 1024; // image + meta + multipart overhead
+const TPF_WORKFLOW = 'tpf-hourly.yml';
+const GH_REPO_DEFAULT = 'muhammad-raza1/pakimtehan-news-posters';
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const digestHex = async (algo, data) => hex(await crypto.subtle.digest(algo, data));
+
+/** Width/height from the first SOF marker of a JPEG, or null. Handles baseline and progressive (MozJPEG). */
+function jpegSize(b) {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) { i += 2; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2) return null;
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+
+function tpfBase(env, url) {
+  return (env.PUBLIC_BASE_URL || url.origin).replace(/\/+$/, '');
+}
+
+function tpfRow(r, base) {
+  let hashtags = [];
+  try { hashtags = JSON.parse(r.hashtags || '[]'); } catch { /* keep [] */ }
+  return { ...r, hashtags, permalink: r.permalink ?? null, attempts: r.attempts ?? 0, image_url: `${base}/i/${r.r2_key}` };
+}
+
+function parseHashtags(v, label = 'hashtags') {
+  if (!Array.isArray(v) || v.length > MAX_HASHTAGS || !v.every((t) => typeof t === 'string' && /^#[^\s#]{1,100}$/u.test(t))) {
+    fail(400, `${label} must be an array of at most ${MAX_HASHTAGS} '#tag' strings`);
+  }
+  return v;
+}
+
+function parseTpfMeta(raw) {
+  if (typeof raw !== 'string') fail(400, 'meta part (JSON) is required');
+  if (enc.encode(raw).length > MAX_META) fail(413, 'meta is larger than 16 KB');
+  let m;
+  try { m = JSON.parse(raw); } catch { fail(400, 'meta must be valid JSON'); }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) fail(400, 'meta must be a JSON object');
+
+  const storyUrl = typeof m.story_url === 'string' ? m.story_url.trim() : '';
+  let u;
+  try { u = new URL(storyUrl); } catch { fail(400, 'meta.story_url must be an absolute URL'); }
+  if (!['http:', 'https:'].includes(u.protocol) || storyUrl.length > 2048) fail(400, 'meta.story_url must be an http(s) URL');
+
+  const date = typeof m.date === 'string' ? m.date : '';
+  if (!TPF_DATE.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
+    fail(400, 'meta.date must be YYYY-MM-DD');
+  }
+
+  const hashtags = m.hashtags === undefined ? [] : parseHashtags(m.hashtags, 'meta.hashtags');
+  const renderer = m.renderer === undefined ? 'html' : m.renderer;
+  if (!TPF_RENDERERS.has(renderer)) fail(400, "meta.renderer must be 'html' or 'editor'");
+  if (m.caption !== undefined && typeof m.caption !== 'string') fail(400, 'meta.caption must be a string');
+  const caption = String(m.caption ?? '').trim();
+  if (caption.length > MAX_CAPTION) fail(400, `meta.caption is longer than ${MAX_CAPTION} characters`);
+  if (m.id !== undefined && (typeof m.id !== 'string' || !TPF_ID.test(m.id))) fail(400, 'meta.id must be 40 lowercase hex characters');
+  if (m.sha256 !== undefined && (typeof m.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(m.sha256))) {
+    fail(400, 'meta.sha256 must be 64 lowercase hex characters');
+  }
+  return {
+    id: m.id, sha256: m.sha256, story_url: storyUrl, date, hashtags, renderer, caption,
+    headline: clean(m.headline, 300), design: clean(m.design, 64),
+  };
+}
+
+async function readTpfMultipart(request) {
+  const type = request.headers.get('Content-Type') || '';
+  if (!/^multipart\/form-data\s*;/i.test(type)) fail(415, 'Body must be multipart/form-data');
+  // Read with a hard cap first; request.formData() would buffer an unbounded body.
+  const body = await readCapped(request, MAX_TPF_BODY);
+  try {
+    return await new Response(body, { headers: { 'Content-Type': type } }).formData();
+  } catch {
+    fail(400, 'Malformed multipart body');
+  }
+}
+
+async function createTpfPost(request, env, url) {
+  const form = await readTpfMultipart(request);
+  const meta = parseTpfMeta(form.get('meta'));
+  const file = form.get('image');
+  if (!file || typeof file === 'string') fail(400, 'image part (JPEG file) is required');
+  if (file.size > MAX_UPLOAD) fail(413, 'image is larger than 8 MB');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!bytes.byteLength) fail(400, 'image is empty');
+  if (sniffImage(bytes) !== 'image/jpeg') fail(415, 'image bytes are not a JPEG');
+  const size = jpegSize(bytes);
+  if (!size || size.width !== TPF_W || size.height !== TPF_H) {
+    fail(422, `image must be ${TPF_W}x${TPF_H}${size ? `, got ${size.width}x${size.height}` : ''}`);
+  }
+
+  const id = await digestHex('SHA-1', enc.encode(`${meta.story_url}|${meta.date}`));
+  if (meta.id !== undefined && meta.id !== id) fail(400, 'meta.id does not match sha1(story_url|date)');
+  const sha256 = await digestHex('SHA-256', bytes);
+  if (meta.sha256 !== undefined && meta.sha256 !== sha256) fail(400, 'meta.sha256 does not match the image bytes');
+  const key = `tpf/${meta.date}/${id}.jpg`;
+  const base = tpfBase(env, url);
+  const now = Date.now();
+
+  // Same story already queued: one post per story, ever. The public URL is immutable, so the stored
+  // image is never replaced. A still-pending row with the same id gets its text fields refreshed.
+  const existing = await env.DB.prepare('SELECT * FROM tpf_posts WHERE story_url = ?').bind(meta.story_url).first();
+  if (existing) {
+    if (existing.id === id && existing.status === 'pending') {
+      await env.DB.prepare(
+        `UPDATE tpf_posts SET headline = ?, caption = ?, hashtags = ?, design = ?, updated_at = ?
+           WHERE id = ? AND status = 'pending'`,
+      ).bind(meta.headline, meta.caption, JSON.stringify(meta.hashtags), meta.design, now, id).run();
+    }
+    return json({ id: existing.id, image_url: `${base}/i/${existing.r2_key}`, duplicate: true, status: existing.status });
+  }
+
+  await env.UPLOADS.put(key, bytes, {
+    httpMetadata: { contentType: 'image/jpeg' },
+    sha256,
+  });
+  let res;
+  try {
+    res = await env.DB.prepare(
+      `INSERT INTO tpf_posts (id, story_url, headline, caption, hashtags, design, renderer, r2_key,
+         width, height, bytes, sha256, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+       ON CONFLICT DO NOTHING`,
+    ).bind(
+      id, meta.story_url, meta.headline, meta.caption, JSON.stringify(meta.hashtags), meta.design, meta.renderer,
+      key, size.width, size.height, bytes.byteLength, sha256, now, now,
+    ).run();
+  } catch (e) {
+    await env.UPLOADS.delete(key).catch(() => {});
+    throw e;
+  }
+  if (!res.meta?.changes) {
+    // Lost a race with a concurrent insert of the same story. Keep the winner's object.
+    const winner = await env.DB.prepare('SELECT id, r2_key, status FROM tpf_posts WHERE story_url = ? OR id = ?')
+      .bind(meta.story_url, id).first();
+    if (!winner || winner.r2_key !== key) await env.UPLOADS.delete(key).catch(() => {});
+    if (!winner) fail(409, 'Conflicting post');
+    return json({ id: winner.id, image_url: `${base}/i/${winner.r2_key}`, duplicate: true, status: winner.status });
+  }
+  return json({ id, image_url: `${base}/i/${key}` }, 201);
+}
+
+async function queryTpf(env, url, { limit, max, order }) {
+  const status = url.searchParams.get('status') || '';
+  if (status && !TPF_STATUSES.has(status)) fail(400, 'status must be pending, approved, rejected, posted or failed');
+  let n = Number(url.searchParams.get('limit') || limit);
+  if (!Number.isInteger(n) || n < 1) n = limit;
+  n = Math.min(n, max);
+  const where = status ? 'WHERE p.status = ?' : '';
+  const stmt = env.DB.prepare(`${TPF_SELECT} ${where} ORDER BY p.created_at ${order} LIMIT ?`);
+  const { results } = await (status ? stmt.bind(status, n) : stmt.bind(n)).all();
+  const base = tpfBase(env, url);
+  return json(results.map((r) => tpfRow(r, base)));
+}
+
+async function listTpfPosts(env, url) {
+  // asc = oldest first (queue order)
+  return queryTpf(env, url, { limit: 50, max: 200, order: url.searchParams.get('order') === 'asc' ? 'ASC' : 'DESC' });
+}
+
+/** Session UI list: same rows, newest first, at most 100. */
+async function listIgPosts(env, url) {
+  return queryTpf(env, url, { limit: 100, max: 100, order: 'DESC' });
+}
+
+async function readTpfRow(env, id) {
+  return env.DB.prepare(`${TPF_SELECT} WHERE p.id = ?`).bind(id).first();
+}
+
+/** ui = session UI (caption, hashtags, status approved|rejected only). Otherwise the Bearer pipeline fields. */
+async function patchTpfPost(request, env, url, id, ui = false) {
+  if (!TPF_ID.test(id)) fail(404, 'Post not found');
+  const b = await readJson(request, 64 * 1024);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) fail(400, 'Body must be a JSON object');
+  const keys = Object.keys(b);
+  const allowed = ui ? TPF_UI_PATCH_FIELDS : TPF_PATCH_FIELDS;
+  const bad = keys.filter((k) => !allowed.has(k));
+  if (bad.length) fail(400, `Only ${[...allowed].join(', ')} can be changed (got ${bad.join(', ')})`);
+  if (!keys.length) fail(400, 'Nothing to change');
+
+  const row = await readTpfRow(env, id);
+  if (!row) fail(404, 'Post not found');
+
+  if (ui && b.status !== undefined && !TPF_UI_STATUSES.has(b.status)) fail(400, "status must be 'approved' or 'rejected'");
+  const next = b.status === undefined ? row.status : b.status;
+  if (!TPF_STATUSES.has(next)) fail(400, 'status must be pending, approved, rejected, posted or failed');
+  if (next !== row.status && !TPF_NEXT[row.status].includes(next)) {
+    fail(409, `status cannot change from ${row.status} to ${next}`);
+  }
+  const sets = [];
+  const vals = [];
+  if (next !== row.status) {
+    sets.push('status = ?'); vals.push(next);
+    if (row.status === 'failed') sets.push('error = NULL'); // a retry starts with no error
+  }
+
+  if (b.caption !== undefined) {
+    if (typeof b.caption !== 'string') fail(400, 'caption must be a string');
+    if (b.caption.length > MAX_CAPTION) fail(400, `caption is longer than ${MAX_CAPTION} characters`);
+    if (row.status === 'posted') fail(409, 'caption of a posted post cannot change');
+    sets.push('caption = ?'); vals.push(b.caption.trim());
+  }
+  if (b.hashtags !== undefined) {
+    const tags = parseHashtags(b.hashtags, 'hashtags');
+    if (row.status === 'posted') fail(409, 'hashtags of a posted post cannot change');
+    sets.push('hashtags = ?'); vals.push(JSON.stringify(tags));
+  }
+  if (b.ig_media_id !== undefined) {
+    if (typeof b.ig_media_id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(b.ig_media_id)) fail(400, 'ig_media_id must be a short id string');
+    if (next !== 'posted') fail(400, "ig_media_id is only set together with status 'posted'");
+    sets.push('ig_media_id = ?'); vals.push(b.ig_media_id);
+  } else if (next === 'posted' && row.status !== 'posted') {
+    fail(400, "status 'posted' needs ig_media_id");
+  }
+  if (b.error !== undefined) {
+    if (b.error !== null && typeof b.error !== 'string') fail(400, 'error must be a string or null');
+    if (b.error !== null && next !== 'failed') fail(400, "error is only set together with status 'failed'");
+    sets.push('error = ?'); vals.push(b.error === null ? null : clean(b.error, 2000));
+  }
+  if (!sets.length) return json(tpfRow(row, tpfBase(env, url)));
+
+  sets.push('updated_at = ?'); vals.push(Date.now());
+  // Guard on the status we validated against, so two writers cannot both move the same post.
+  const res = await env.DB.prepare(`UPDATE tpf_posts SET ${sets.join(', ')} WHERE id = ? AND status = ?`)
+    .bind(...vals, id, row.status).run();
+  if (!res.meta?.changes) fail(409, 'Post changed meanwhile, retry');
+  return json(tpfRow(await readTpfRow(env, id), tpfBase(env, url)));
+}
+
+// ---------- Instagram publishing (Instagram API with Instagram Login). Contract: editor/CONTRACT.md
+const IG_CAPTION_MAX = 2200;
+const IG_ALT_MAX = 1000;
+const IG_POLL_MS = 2000;
+const IG_POLL_TOTAL_MS = 30000;
+const IG_REFRESH_MS = 7 * 24 * 3600 * 1000;
+const IG_DEFAULT_BASE = 'https://graph.instagram.com';
+const IG_DEFAULT_VER = 'v24.0';
+
+function igConfig(env) {
+  return {
+    base: (env.IG_GRAPH_BASE || IG_DEFAULT_BASE).replace(/\/+$/, ''),
+    ver: env.IG_API_VERSION || IG_DEFAULT_VER,
+    user: env.IG_USER_ID || 'me',
+    dryRun: env.IG_DRY_RUN === '1',
+  };
+}
+
+/** Token saved by refreshIgToken (tpf_settings.ig_token), or null. */
+async function storedIgToken(env) {
+  const row = await env.DB.prepare("SELECT value FROM tpf_settings WHERE key = 'ig_token'").first();
+  if (!row) return null;
+  try {
+    const v = JSON.parse(row.value);
+    return v && typeof v.token === 'string' && v.token ? v : null;
+  } catch { return null; }
+}
+
+/** Token in use: the stored one if present, else the IG_ACCESS_TOKEN secret, else null. */
+async function igToken(env) {
+  const s = await storedIgToken(env);
+  if (s) return { token: s.token, refreshed_at: s.refreshed_at ?? null, expires_at: s.expires_at ?? null };
+  if (env.IG_ACCESS_TOKEN) return { token: env.IG_ACCESS_TOKEN, refreshed_at: null, expires_at: null };
+  return null;
+}
+
+/** One Graph call. GET sends params in the query, POST sends them form-urlencoded. Any failure is a 502 without the token. */
+async function igRequest(token, method, endpoint, params) {
+  const init = { method, headers: { Accept: 'application/json' } };
+  let url = endpoint;
+  if (method === 'GET') url += `?${new URLSearchParams(params)}`;
+  else {
+    init.body = new URLSearchParams(params);
+    init.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  }
+  const redact = (s) => (token ? String(s).split(token).join('[redacted]') : String(s));
+  let r;
+  try {
+    r = await fetch(url, init);
+  } catch (e) {
+    fail(502, redact(`Instagram request failed: ${e && e.message ? e.message : e}`));
+  }
+  let data = null;
+  try { data = await r.json(); } catch { /* non-JSON body */ }
+  if (!r.ok || (data && data.error)) {
+    const msg = data && data.error && data.error.message ? data.error.message : `Graph HTTP ${r.status}`;
+    fail(502, redact(clean(msg, 500)));
+  }
+  return data || {};
+}
+
+/** Caption sent to Instagram: caption, blank line, hashtags. Trailing hashtags are dropped until it fits. */
+function igCaption(caption, hashtags) {
+  const tags = [...hashtags];
+  for (;;) {
+    const text = [caption, tags.join(' ')].filter(Boolean).join('\n\n');
+    if (text.length <= IG_CAPTION_MAX || !tags.length) return text.slice(0, IG_CAPTION_MAX);
+    tags.pop();
+  }
+}
+
+async function igBumpAttempts(env, id, containerId) {
+  await env.DB.prepare('UPDATE tpf_ig SET attempts = attempts + 1, container_id = ?, updated_at = ? WHERE id = ?')
+    .bind(containerId, Date.now(), id).run();
+}
+
+async function waitForContainer(root, token, containerId) {
+  const deadline = Date.now() + IG_POLL_TOTAL_MS;
+  for (;;) {
+    const s = await igRequest(token, 'GET', `${root}/${containerId}`, { fields: 'status_code,status', access_token: token });
+    if (s.status_code === 'FINISHED') return;
+    if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') {
+      fail(502, `Instagram container ${s.status_code}${s.status ? `: ${clean(s.status, 300)}` : ''}`);
+    }
+    if (Date.now() >= deadline) fail(502, 'Instagram container was not ready after 30 s');
+    await sleep(IG_POLL_MS);
+  }
+}
+
+/** Publishes one approved (or pending / failed, which move to approved first) TPF post to Instagram. */
+const IG_LOCK_MS = 120_000; // longer than the 30 s container wait plus publish
+
+async function publishTpf(env, url, id) {
+  if (!TPF_ID.test(id)) fail(404, 'Post not found');
+  const cfg = igConfig(env);
+  const base = tpfBase(env, url);
+  const row = await readTpfRow(env, id);
+  if (!row) fail(404, 'Post not found');
+  const ig = await env.DB.prepare('SELECT posted_at FROM tpf_ig WHERE id = ?').bind(id).first();
+  if (ig?.posted_at) fail(409, 'Already published to Instagram');
+  if (!['pending', 'approved', 'failed'].includes(row.status)) fail(409, `status ${row.status} cannot be published`);
+  const imageUrl = `${base}/i/${row.r2_key}`;
+  if (!cfg.dryRun && !imageUrl.startsWith('https://')) fail(400, 'Instagram needs a public https image_url; set PUBLIC_BASE_URL');
+  const cur = cfg.dryRun ? null : await igToken(env);
+  if (!cfg.dryRun && !cur) fail(503, 'No Instagram token: set IG_ACCESS_TOKEN');
+
+  if (row.status !== 'approved') {
+    const moved = await env.DB.prepare("UPDATE tpf_posts SET status = 'approved', error = NULL, updated_at = ? WHERE id = ? AND status = ?")
+      .bind(Date.now(), id, row.status).run();
+    if (!moved.meta?.changes) fail(409, 'Post changed meanwhile, retry');
+  }
+  // Claim: approved -> publishing is guarded by the updated_at value read here, so one request wins.
+  const fresh = await readTpfRow(env, id);
+  if (!fresh || fresh.status !== 'approved') fail(409, 'Post changed meanwhile, retry');
+  const claimed = await env.DB.prepare("UPDATE tpf_posts SET updated_at = ? WHERE id = ? AND status = 'approved' AND updated_at = ?")
+    .bind(Math.max(Date.now(), fresh.updated_at + 1), id, fresh.updated_at).run();
+  if (!claimed.meta?.changes) fail(409, 'Publish already in progress, retry later');
+  await env.DB.prepare('INSERT INTO tpf_ig (id, updated_at) VALUES (?, ?) ON CONFLICT(id) DO NOTHING').bind(id, Date.now()).run();
+  // Publish lock: a second click while a publish is running must not create a second Instagram post.
+  const lockNow = Date.now();
+  const locked = await env.DB.prepare(
+    'UPDATE tpf_ig SET lock_until = ?, updated_at = ? WHERE id = ? AND posted_at IS NULL AND (lock_until IS NULL OR lock_until < ?)',
+  ).bind(lockNow + IG_LOCK_MS, lockNow, id, lockNow).run();
+  if (!locked.meta?.changes) fail(409, 'Publish already in progress, retry later');
+  const unlock = () => env.DB.prepare('UPDATE tpf_ig SET lock_until = NULL WHERE id = ?').bind(id).run();
+
+  let mediaId;
+  let permalink = null;
+  try {
+    if (cfg.dryRun) {
+      mediaId = `dryrun-${Date.now()}`;
+      await igBumpAttempts(env, id, null);
+    } else {
+      const t = cur.token;
+      const root = `${cfg.base}/${cfg.ver}`;
+      const api = `${root}/${cfg.user}`;
+      const hashtags = tpfRow(fresh, base).hashtags;
+      const params = { image_url: imageUrl, caption: igCaption(fresh.caption, hashtags), access_token: t };
+      const headline = clean(fresh.headline, IG_ALT_MAX);
+      if (headline) params.alt_text = headline;
+      const c = await igRequest(t, 'POST', `${api}/media`, params);
+      if (!c.id) fail(502, 'Instagram returned no container id');
+      await igBumpAttempts(env, id, c.id);
+      await waitForContainer(root, t, c.id);
+      const pub = await igRequest(t, 'POST', `${api}/media_publish`, { creation_id: c.id, access_token: t });
+      if (!pub.id) fail(502, 'Instagram returned no media id');
+      mediaId = pub.id;
+      try {
+        const m = await igRequest(t, 'GET', `${root}/${mediaId}`, { fields: 'permalink', access_token: t });
+        permalink = m.permalink || null;
+      } catch { /* permalink is best effort */ }
+    }
+  } catch (e) {
+    const msg = e instanceof HttpError ? e.message : 'Instagram publish failed';
+    await env.DB.prepare("UPDATE tpf_posts SET status = 'failed', error = ?, updated_at = ? WHERE id = ? AND status = 'approved'")
+      .bind(msg, Date.now(), id).run();
+    await unlock();
+    return json({ error: msg }, 502);
+  }
+
+  const done = Date.now();
+  await env.DB.prepare('UPDATE tpf_ig SET permalink = ?, posted_at = ?, lock_until = NULL, updated_at = ? WHERE id = ?')
+    .bind(permalink, done, done, id).run();
+  await env.DB.prepare("UPDATE tpf_posts SET status = 'posted', ig_media_id = ?, error = NULL, updated_at = ? WHERE id = ? AND status = 'approved'")
+    .bind(mediaId, done, id).run();
+  return json(tpfRow(await readTpfRow(env, id), base));
+}
+
+/** Token state for the UI and the pipeline. Never returns the token itself. */
+async function igStatus(env) {
+  const cfg = igConfig(env);
+  const cur = await igToken(env);
+  const out = {
+    configured: !!cur,
+    dry_run: cfg.dryRun,
+    account: null,
+    quota: null,
+    token: cur ? { refreshed_at: cur.refreshed_at, expires_at: cur.expires_at } : null,
+  };
+  if (!cur || cfg.dryRun) return json(out);
+  const root = `${cfg.base}/${cfg.ver}`;
+  try {
+    const me = await igRequest(cur.token, 'GET', `${root}/me`, { fields: 'user_id,username', access_token: cur.token });
+    out.account = { id: String(me.user_id ?? me.id ?? ''), username: me.username ?? null };
+    const q = await igRequest(cur.token, 'GET', `${root}/${cfg.user}/content_publishing_limit`,
+      { fields: 'quota_usage,config', access_token: cur.token });
+    const row = Array.isArray(q.data) ? q.data[0] : q;
+    if (row) out.quota = { used: row.quota_usage ?? 0, total: row.config?.quota_total ?? null };
+  } catch (e) {
+    out.error = e instanceof HttpError ? e.message : 'Instagram status check failed';
+  }
+  return json(out);
+}
+
+/** Exchanges the current token for a new 60-day one and stores it in tpf_settings. */
+async function refreshIgToken(env) {
+  const cfg = igConfig(env);
+  const cur = await igToken(env);
+  if (!cur) fail(503, 'No Instagram token to refresh');
+  const r = await igRequest(cur.token, 'GET', `${cfg.base}/refresh_access_token`,
+    { grant_type: 'ig_refresh_token', access_token: cur.token });
+  if (!r.access_token) fail(502, 'Instagram refresh returned no token');
+  const now = Date.now();
+  const expires_at = now + Number(r.expires_in || 0) * 1000;
+  const value = JSON.stringify({ token: r.access_token, refreshed_at: now, expires_at });
+  await env.DB.prepare(`INSERT INTO tpf_settings (key, value, updated_at) VALUES ('ig_token', ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).bind(value, now).run();
+  return { refreshed_at: now, expires_at };
+}
+
+/** Hourly cron helper. Refreshes when the stored token is older than 7 days, or when only IG_ACCESS_TOKEN is set. */
+async function refreshIgIfDue(env) {
+  await ensureDb(env);
+  if (igConfig(env).dryRun) return;
+  const stored = await storedIgToken(env);
+  const due = stored ? Date.now() - (stored.refreshed_at || 0) > IG_REFRESH_MS : !!env.IG_ACCESS_TOKEN;
+  if (!due) return;
+  const r = await refreshIgToken(env);
+  console.log(`Instagram token refreshed, expires ${new Date(r.expires_at).toISOString()}`);
+}
+
+async function handleTpf(request, env, url) {
+  if (!env.TPF_API_TOKEN) fail(503, 'TPF_API_TOKEN is not set');
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth.startsWith('Bearer ') || !safeEqual(auth.slice(7), env.TPF_API_TOKEN)) fail(401, 'Bad or missing token');
+  await ensureDb(env);
+  const p = url.pathname;
+  let m;
+  if (p === '/api/tpf/posts') {
+    if (request.method === 'GET') return listTpfPosts(env, url);
+    only(request, 'POST');
+    return createTpfPost(request, env, url);
+  }
+  if ((m = /^\/api\/tpf\/posts\/([^/]+)$/.exec(p))) { only(request, 'PATCH'); return patchTpfPost(request, env, url, m[1]); }
+  if ((m = /^\/api\/tpf\/posts\/([^/]+)\/publish$/.exec(p))) { only(request, 'POST'); return publishTpf(env, url, m[1]); }
+  if (p === '/api/tpf/ig/status') { only(request, 'GET'); return igStatus(env); }
+  fail(404, 'Not found');
+}
+
+/** Public, unauthenticated: Instagram fetches the poster from here. Only exact tpf keys are served. */
+async function serveTpfImage(request, env, path) {
+  only(request, 'GET', 'HEAD');
+  const key = path.slice('/i/'.length); // raw (undecoded) path: '%', '..' and '/' tricks cannot match TPF_KEY
+  if (!TPF_KEY.test(key)) fail(404, 'Not found');
+  const obj = request.method === 'HEAD' ? await env.UPLOADS.head(key) : await env.UPLOADS.get(key);
+  if (!obj) fail(404, 'Not found');
+  const h = new Headers({
+    'Content-Type': 'image/jpeg',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+    ETag: obj.httpEtag,
+    'Content-Length': String(obj.size),
+  });
+  const inm = request.headers.get('If-None-Match');
+  if (inm && inm.split(',').some((t) => t.trim().replace(/^W\//, '') === obj.httpEtag)) {
+    h.delete('Content-Length');
+    return new Response(null, { status: 304, headers: h });
+  }
+  return new Response(request.method === 'HEAD' ? null : obj.body, { headers: h });
+}
+
+/** Hourly cron: start the TPF GitHub Action (workflow_dispatch). Secret GH_DISPATCH_TOKEN, Actions write. */
+async function dispatchTpf(env) {
+  if (env.DEV_SKIP_DISPATCH === '1') { console.log(`dispatch ${TPF_WORKFLOW} skipped (DEV_SKIP_DISPATCH)`); return; }
+  if (!env.GH_DISPATCH_TOKEN) throw new Error('GH_DISPATCH_TOKEN is not set');
+  const repo = env.GH_REPO || GH_REPO_DEFAULT;
+  const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${TPF_WORKFLOW}/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'tpf-editor-worker',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ ref: env.GH_REF || 'main' }),
+  });
+  const text = await r.text();
+  console.log(`dispatch ${TPF_WORKFLOW} -> HTTP ${r.status} ${text.slice(0, 200)}`);
+  if (r.status !== 204) throw new Error(`GitHub dispatch of ${TPF_WORKFLOW} failed: HTTP ${r.status}`);
+}
+
 // ---------- auth handlers
 async function login(request, env, url) {
   const b = await readJson(request);
@@ -764,6 +1304,10 @@ async function route(request, env, url) {
     fail(405, 'Method not allowed');
   }
   if ((m = /^\/uploads\/(.+)$/.exec(p))) { only(request, 'GET'); return serveUpload(env, decodeURIComponent(m[1])); }
+  if (p === '/api/ig/posts') { only(request, 'GET'); return listIgPosts(env, url); }
+  if (p === '/api/ig/status') { only(request, 'GET'); return igStatus(env); }
+  if ((m = /^\/api\/ig\/posts\/([^/]+)$/.exec(p))) { only(request, 'PATCH'); return patchTpfPost(request, env, url, m[1], true); }
+  if ((m = /^\/api\/ig\/posts\/([^/]+)\/publish$/.exec(p))) { only(request, 'POST'); return publishTpf(env, url, m[1]); }
   fail(404, 'Not found');
 }
 
@@ -787,15 +1331,28 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const p = url.pathname;
-    if (!p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/posters/')) {
+    const isTpf = p.startsWith('/api/tpf/');
+    const isPublic = p.startsWith('/i/');
+    if (!isTpf && !isPublic && !p.startsWith('/api/') && !p.startsWith('/uploads/') && !p.startsWith('/posters/')) {
       return env.ASSETS.fetch(request);
     }
     try {
+      // TPF API (Bearer TPF_API_TOKEN) and public images do not use editor sessions.
+      if (isPublic) return await serveTpfImage(request, env, p);
+      if (isTpf) return await handleTpf(request, env, url);
       return await handle(request, env, url);
     } catch (e) {
       if (e instanceof HttpError) return errResp(e.status, e.message);
       console.error('worker error:', e && e.stack ? e.stack : e);
       return errResp(500, 'Internal error');
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    console.log(`cron "${event.cron}" fired at ${new Date(event.scheduledTime).toISOString()}`);
+    if (event.cron === '0 * * * *') {
+      ctx.waitUntil(dispatchTpf(env));
+      ctx.waitUntil(refreshIgIfDue(env).catch((e) => console.error('Instagram token refresh failed:', e && e.message ? e.message : e)));
     }
   },
 };

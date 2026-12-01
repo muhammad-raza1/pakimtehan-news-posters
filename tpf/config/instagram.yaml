@@ -1,0 +1,47 @@
+# Instagram caption and hashtag rules for TPF ("The Prime Feed") posters.
+# Read by tpf/caption.py. Hashtags are letters/digits/underscore only.
+
+brand_tags:
+  - "#ThePrimeFeed"
+  - "#PrimeFeedNews"
+
+# Per story category (lowercase). Keys match the category names used in story dicts.
+category_tags:
+  politics: ["#PakistanPolitics", "#Politics"]
+  economy: ["#PakistanEconomy", "#Economy", "#Business"]
+  world: ["#WorldNews", "#InternationalNews"]
+  security: ["#PakistanSecurity", "#NationalSecurity"]
+  science-tech: ["#Technology", "#Science", "#PakistanTech"]
+  climate: ["#Climate", "#ClimateChange", "#Environment"]
+  education: ["#PakistanEducation", "#Education"]
+  society: ["#PakistanSociety", "#Society"]
+  general: ["#CurrentAffairs", "#DailyBrief"]
+  breaking: ["#BreakingNews", "#Breaking"]
+  default: ["#Pakistan", "#News"]
+
+# Lowercase words or tags never used as hashtags (matched as substrings of the tag body).
+banned:
+  - nsfw
+  - killed
+  - dead
+  - death
+  - blast
+  - explosion
+  - attack
+  - terror
+  - rape
+  - suicide
+  - bomb
+  - murder
+  - massacre
+  - shooting
+  - follow4follow
+  - like4like
+
+max_hashtags: 12
+min_hashtags: 8
+
+# Limit for the summary paragraph of the caption (hook, source and CTA are extra).
+caption_max_chars: 300
+
+cta: "Follow @theprimefeed for daily news that matters."

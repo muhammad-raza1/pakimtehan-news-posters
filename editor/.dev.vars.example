@@ -11,3 +11,13 @@ PEXELS_API_KEY=
 PIXABAY_API_KEY=
 # Hours a pipeline poster is kept before lazy deletion (default 10; 0 = keep forever).
 POSTER_TTL_HOURS=10
+# Instagram access token (Instagram API with Instagram Login, long-lived). Refreshed by the hourly cron once stored.
+IG_ACCESS_TOKEN=
+# Instagram account id to publish as (default "me" = the token's account).
+IG_USER_ID=
+# 1 = dry run: no Graph calls, posts become posted with fake media ids (dryrun-<ms>).
+IG_DRY_RUN=
+# Public https origin used in image_url (Instagram fetches <PUBLIC_BASE_URL>/i/tpf/... itself).
+PUBLIC_BASE_URL=
+# Bearer token for /api/tpf/* (pipeline and tests). Set it as a secret in production.
+TPF_API_TOKEN=

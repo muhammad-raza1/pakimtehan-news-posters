@@ -1,6 +1,6 @@
 # Where we are (keep under ~80 lines; replace stale lines, don't append history)
 
-Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old posters wiped; deployed, hourly cron live)
+Last updated: 2026-12-01 (automation-bot: TPF Instagram publishing built and tested locally)
 
 ## How posters are made now
 - GitHub Action `.github/workflows/free-ai-posters.yml` runs the pipeline with free AI
@@ -72,7 +72,14 @@ Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old pos
 - "TPF Studio" UI: Templates + Posters views. `python tpf/news_to_editor.py` renders the latest stories (production Worker,
   READ ONLY; or `--json`) with the editor templates and uploads them to the Posters gallery (kept 10 h, like production).
 - fill.js layout rules: showIf/hideIf (story field), flowBelow/flowGap/flowMode (stack under a layer), pills (bgFill).
-- Use installed wrangler 4.136 (`npx` 4.169 segfaults on reload here). Next: Instagram posting on main after the token test.
+- Use installed wrangler 4.136 (`npx` 4.169 segfaults on reload here).
+- INSTAGRAM (1 Dec, built + tested locally, NOT deployed): `tpf/caption.py` + `tpf/config/instagram.yaml` write caption (hook, summary,
+  source, CTA) + 8-12 hashtags from the fact-checked story (no AI). `make_tpf.py --upload` queues posters in `tpf_posts`. Worker publishes
+  via Instagram API with Instagram Login (`/api/ig/*` session, `/api/tpf/posts/:id/publish` Bearer), publish lock, token auto-refresh
+  (hourly cron, tables `tpf_ig`, `tpf_settings`). TPF Studio "Instagram" tab: edit caption/hashtags, approve/reject, Post now.
+  Tests: `editor/test/ig_smoke.mjs` (37, mock Graph `ig_mock.mjs`), `editor/test/ig_e2e.py` (browser).
+  NEXT: user follows `automation-bot/INSTAGRAM-SETUP.md` (Professional IG, Meta app token, d1/r2 create, secrets, deploy), then real test post.
+  `tpf-hourly.yml` (auto render+queue every hour) not written yet; `DEV_SKIP_DISPATCH=1` until then.
 
 ## Branches
 - `main` only is used now. `daily-posters-test` (old test output) is no longer written; can be deleted.

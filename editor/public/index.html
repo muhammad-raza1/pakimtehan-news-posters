@@ -65,6 +65,7 @@
     <nav class="seg" id="sections" aria-label="Sections">
       <button type="button" data-section="templates" aria-pressed="true">Templates</button>
       <button type="button" data-section="posters" aria-pressed="false">Posters <span id="postersCount" class="count"></span></button>
+      <button type="button" data-section="instagram" aria-pressed="false">Instagram <span id="igCount" class="count"></span></button>
     </nav>
     <div class="bar-right">
       <span id="dirty" class="dirty" aria-live="polite">Saved</span>
@@ -211,6 +212,37 @@
       </div>
       <div id="posterGrid" class="poster-grid"></div>
     </section>
+
+    <!-- ================= INSTAGRAM ================= -->
+    <section id="secInstagram" class="section posters" aria-label="Instagram" hidden>
+      <div class="posters-head">
+        <div>
+          <h1>Instagram</h1>
+          <p id="igMeta" class="muted">Loading...</p>
+        </div>
+        <span class="grow"></span>
+        <span id="igChip" class="ig-chip" role="status">Checking connection...</span>
+        <div class="seg sm" id="igFilters" role="group" aria-label="Filter by status">
+          <button type="button" data-status="pending" aria-pressed="true">Pending</button>
+          <button type="button" data-status="approved" aria-pressed="false">Approved</button>
+          <button type="button" data-status="posted" aria-pressed="false">Posted</button>
+          <button type="button" data-status="failed" aria-pressed="false">Failed</button>
+          <button type="button" data-status="rejected" aria-pressed="false">Rejected</button>
+          <button type="button" data-status="all" aria-pressed="false">All</button>
+        </div>
+        <button type="button" class="btn" id="btnIgRefresh" title="Refresh">Refresh</button>
+      </div>
+      <div class="ig-body">
+        <div id="igBulk" class="ig-bulk" hidden>
+          <span id="igBulkCount" class="muted">0 selected</span>
+          <span class="grow"></span>
+          <button type="button" class="btn" id="btnIgBulkApprove">Approve selected</button>
+          <button type="button" class="btn danger-ghost" id="btnIgBulkReject">Reject selected</button>
+          <button type="button" class="btn ghost" id="btnIgBulkClear">Clear</button>
+        </div>
+        <div id="igGrid" class="poster-grid"></div>
+      </div>
+    </section>
   </main>
 
   <!-- poster detail -->
@@ -231,6 +263,45 @@
         <div class="lb-actions">
           <a class="btn" id="lbDownload" href="#" download>Download JPEG</a>
           <button type="button" class="btn danger-ghost" id="lbDelete">Delete</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- instagram post detail -->
+  <div id="igDetail" class="overlay ig-detail" hidden>
+    <div class="lb-card" role="dialog" aria-modal="true" aria-labelledby="igDetHead">
+      <div class="lb-img"><img id="igImg" alt=""></div>
+      <aside class="lb-info">
+        <header class="lb-top">
+          <h2 id="igDetHead">Post</h2>
+          <button type="button" class="icon-btn" id="igDetClose" aria-label="Close" title="Close (Esc)"><svg class="ic"><use href="#i-close"/></svg></button>
+        </header>
+        <dl class="kv" id="igFields"></dl>
+        <div class="ig-field">
+          <div class="ig-fieldhead"><label class="field-label" for="igCaption">Caption</label><span id="igCapCount" class="ig-count"></span></div>
+          <textarea id="igCaption" rows="6"></textarea>
+        </div>
+        <div class="ig-field">
+          <div class="ig-fieldhead"><span class="field-label" id="igTagLabel">Hashtags</span><span id="igTagCount" class="ig-count"></span></div>
+          <div id="igTags" class="ig-tags" aria-labelledby="igTagLabel"></div>
+          <form id="igTagForm" class="ig-tagadd">
+            <input id="igTagInput" type="text" placeholder="#tag" aria-label="Add hashtag" autocomplete="off">
+            <button type="submit" class="btn" id="igTagAdd">Add</button>
+          </form>
+          <p id="igTagErr" class="err ig-small" role="alert"></p>
+        </div>
+        <div class="ig-field">
+          <span class="field-label" id="igPrevLabel">Instagram preview (exact text that will be posted)</span>
+          <div id="igPreview" class="ig-preview" role="region" aria-labelledby="igPrevLabel"></div>
+        </div>
+        <p id="igDetMsg" class="ig-msg" role="alert"></p>
+        <div class="lb-actions ig-actions">
+          <button type="button" class="btn" id="btnIgSave">Save</button>
+          <button type="button" class="btn" id="btnIgApprove">Approve</button>
+          <button type="button" class="btn danger-ghost" id="btnIgReject">Reject</button>
+          <button type="button" class="btn primary" id="btnIgPublish">Post to Instagram now</button>
+          <a class="btn" id="igPermalink" href="#" target="_blank" rel="noopener noreferrer" hidden>View on Instagram</a>
         </div>
       </aside>
     </div>
