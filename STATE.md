@@ -78,7 +78,11 @@ Last updated: 2026-12-01 (automation-bot: TPF Instagram publishing built and tes
   via Instagram API with Instagram Login (`/api/ig/*` session, `/api/tpf/posts/:id/publish` Bearer), publish lock, token auto-refresh
   (hourly cron, tables `tpf_ig`, `tpf_settings`). TPF Studio "Instagram" tab: edit caption/hashtags, approve/reject, Post now.
   Tests: `editor/test/ig_smoke.mjs` (37, mock Graph `ig_mock.mjs`), `editor/test/ig_e2e.py` (browser).
-  NEXT: user follows `automation-bot/INSTAGRAM-SETUP.md` (Professional IG, Meta app token, d1/r2 create, secrets, deploy), then real test post.
+  REAL POST WORKS (1 Dec): Meta app "Auto Posting" + portfolio TPF + system user `tpf-poster-agent`, token never expires
+  (graph.facebook.com mode: IG_GRAPH_BASE=https://graph.facebook.com, IG_USER_ID=17841471499725991 = test @voxael_).
+  Posted https://www.instagram.com/p/DgZqB5ZlU_Z/ via local Worker + temporary cloudflared tunnel. Guide B updated.
+  TODO: revoke the token pasted in chat and generate a new one; deploy Worker (d1/r2 create, secrets); later the client's own IG.
+  Hashtag tuning: unmapped categories (e.g. history) pad with #Pakistan; long topical tags like #CIAMisledInvestigators.
   `tpf-hourly.yml` (auto render+queue every hour) not written yet; `DEV_SKIP_DISPATCH=1` until then.
 
 ## Branches

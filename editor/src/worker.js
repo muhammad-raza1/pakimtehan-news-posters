@@ -983,6 +983,9 @@ function igConfig(env) {
     ver: env.IG_API_VERSION || IG_DEFAULT_VER,
     user: env.IG_USER_ID || 'me',
     dryRun: env.IG_DRY_RUN === '1',
+    // Facebook Login for Business system-user token (graph.facebook.com): never expires, no refresh,
+    // IG_USER_ID required. Default is the Instagram Login token (graph.instagram.com, 60 days, refreshed).
+    system: /(^|\.)graph\.facebook\.com$/.test(new URL(env.IG_GRAPH_BASE || IG_DEFAULT_BASE).hostname),
   };
 }
 
@@ -1073,6 +1076,7 @@ async function publishTpf(env, url, id) {
   if (!cfg.dryRun && !imageUrl.startsWith('https://')) fail(400, 'Instagram needs a public https image_url; set PUBLIC_BASE_URL');
   const cur = cfg.dryRun ? null : await igToken(env);
   if (!cfg.dryRun && !cur) fail(503, 'No Instagram token: set IG_ACCESS_TOKEN');
+  if (!cfg.dryRun && cfg.system && !env.IG_USER_ID) fail(503, 'IG_USER_ID must be set for a graph.facebook.com system-user token');
 
   if (row.status !== 'approved') {
     const moved = await env.DB.prepare("UPDATE tpf_posts SET status = 'approved', error = NULL, updated_at = ? WHERE id = ? AND status = ?")
@@ -1150,7 +1154,9 @@ async function igStatus(env) {
   if (!cur || cfg.dryRun) return json(out);
   const root = `${cfg.base}/${cfg.ver}`;
   try {
-    const me = await igRequest(cur.token, 'GET', `${root}/me`, { fields: 'user_id,username', access_token: cur.token });
+    const me = cfg.system
+      ? await igRequest(cur.token, 'GET', `${root}/${cfg.user}`, { fields: 'id,username', access_token: cur.token })
+      : await igRequest(cur.token, 'GET', `${root}/me`, { fields: 'user_id,username', access_token: cur.token });
     out.account = { id: String(me.user_id ?? me.id ?? ''), username: me.username ?? null };
     const q = await igRequest(cur.token, 'GET', `${root}/${cfg.user}/content_publishing_limit`,
       { fields: 'quota_usage,config', access_token: cur.token });
@@ -1181,7 +1187,8 @@ async function refreshIgToken(env) {
 /** Hourly cron helper. Refreshes when the stored token is older than 7 days, or when only IG_ACCESS_TOKEN is set. */
 async function refreshIgIfDue(env) {
   await ensureDb(env);
-  if (igConfig(env).dryRun) return;
+  const cfg = igConfig(env);
+  if (cfg.dryRun || cfg.system) return; // system-user tokens never expire
   const stored = await storedIgToken(env);
   const due = stored ? Date.now() - (stored.refreshed_at || 0) > IG_REFRESH_MS : !!env.IG_ACCESS_TOKEN;
   if (!due) return;
