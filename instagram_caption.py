@@ -142,7 +142,11 @@ def _topical_tag(words) -> str | None:
     """A topical tag from up to 3 words, at most 20 characters once CamelCased; None otherwise."""
     if not 1 <= len(words) <= TOPICAL_MAX_WORDS:
         return None
-    return _clean_tag(_camel(words), min_len=3, max_len=TOPICAL_MAX_CHARS)
+    tag = _clean_tag(_camel(words), min_len=3, max_len=TOPICAL_MAX_CHARS)
+    # Numbers only as part of an acronym (#COP31, #G20); figures like '22GW' or 'rise 18%' make poor tags.
+    if tag and any(c.isdigit() for c in tag) and not re.fullmatch(r"#[A-Z]+\d+", tag):
+        return None
+    return tag
 
 
 def _topical(p, banned, non_local) -> list[str]:

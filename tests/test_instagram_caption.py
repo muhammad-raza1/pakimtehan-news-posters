@@ -223,5 +223,17 @@ class HashtagTests(unittest.TestCase):
         self.assertEqual(kept, custom)
 
 
+
+class NumberTagTest(unittest.TestCase):
+    def test_figures_dropped_acronyms_kept(self):
+        import instagram_caption as ic
+        cfg = ic.load_config()
+        p = {"brand": "pakimtehan", "category": "economy", "headline": "Exports rise 18% at COP31 summit",
+             "highlight": "rise 18%", "summary": "x.", "source": "Dawn"}
+        tags = ic.for_poster(p, cfg)["hashtags"]
+        self.assertNotIn("#Rise18", tags)
+        self.assertFalse(any(t[1:2].isdigit() for t in tags))
+
+
 if __name__ == "__main__":
     unittest.main()

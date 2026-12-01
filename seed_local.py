@@ -57,10 +57,29 @@ for r, p in zip(render(STORIES, out, base_dir), STORIES):
     p["file"] = Path(r["file"]).name
     p["template"] = r["template"]
     p["regions"] = r.get("regions", {})
+    p["_src_image"] = str(base_dir / p["image"]) if p.get("image") else None
     if p.get("image"):
         p["photo_file"] = f"{Path(r['file']).stem}-photo.jpg"
         save_photo(base_dir / p["image"], out / p["photo_file"])
         p["image"] = None
     print(f"  {p['tone']:10s} {p['category']:22s} -> {p['template']}")
-(out / "posters.json").write_text(json.dumps(STORIES, ensure_ascii=False, indent=1))
+    p["brand"] = "pakimtehan"
+
+# The Prime Feed copies of the first 3 stories (like build.py), so both brands can be demoed.
+from tpf.tpf_render import render as render_tpf  # noqa: E402
+import instagram_caption  # noqa: E402
+
+TPF = [dict(p, brand="tpf", template=None, image=(STORIES[i].get("_src_image"))) for i, p in enumerate(STORIES[:3])]
+for r, p in zip(render_tpf(TPF, out, base_dir, names=[f"T{i:02d}" for i in range(1, len(TPF) + 1)]), TPF):
+    p["file"] = Path(r["file"]).name
+    p["template"] = r["template"]
+    p["regions"] = r.get("regions", {})
+    p.pop("image", None)
+    print(f"  tpf        {p['category']:22s} -> {p['template']}")
+ALL = STORIES + TPF
+ig_cfg = instagram_caption.load_config()
+for p in ALL:  # Instagram caption + hashtags per brand, as the daily run does
+    p.pop("_src_image", None)
+    p["instagram"] = instagram_caption.for_poster(p, ig_cfg)
+(out / "posters.json").write_text(json.dumps(ALL, ensure_ascii=False, indent=1))
 store.cmd_upload(str(out), NOW.strftime("%H%M"))
