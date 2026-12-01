@@ -237,3 +237,22 @@ class NumberTagTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForeignStoryTagTest(unittest.TestCase):
+    def test_foreign_story_in_local_category_gets_no_pakistan_tags(self):
+        import instagram_caption as ic
+        cfg = ic.load_config()
+        p = {"brand": "tpf", "category": "economy", "headline": "ADNOC signs five deals in Japan for crude storage",
+             "summary": "The Abu Dhabi company agreed supply deals with Japanese firms.", "source": "Reuters"}
+        tags = ic.for_poster(p, cfg)["hashtags"]
+        self.assertFalse([t for t in tags if t.lower().startswith("#pakistan")], tags)
+
+    def test_pakistan_story_keeps_pakistan_tags(self):
+        import instagram_caption as ic
+        cfg = ic.load_config()
+        p = {"brand": "tpf", "category": "economy", "headline": "Pakistan's exports rise as textile orders recover",
+             "summary": "Pakistan's exports rose.", "source": "Dawn"}
+        tags = ic.for_poster(p, cfg)["hashtags"]
+        self.assertTrue([t for t in tags if t.lower().startswith("#pakistan")], tags)
+

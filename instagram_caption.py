@@ -188,7 +188,10 @@ def build_hashtags(p, brand_cfg, cfg=None) -> list[str]:
     min_n = min(int(cfg.get("min_hashtags", 8)), max_n)
     cat_tags = cfg.get("category_tags") or {}
     category = _category(p)
-    non_local = category in NON_LOCAL
+    # Pakistan tags only for stories about Pakistan: an international category, or (The Prime Feed, an international
+    # feed) a story whose text never mentions Pakistan (e.g. Turkey's S-400s filed under security) counts as non-local.
+    text = " ".join(str(p.get(k) or "") for k in ("headline", "summary", "why", "kicker", "highlight")).lower()
+    non_local = category in NON_LOCAL or (p.get("brand") == "tpf" and "pakistan" not in text)
     default = list(cat_tags.get("default") or [])
     neutral = list(cfg.get("neutral_tags") or [])
 
