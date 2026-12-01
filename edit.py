@@ -78,7 +78,8 @@ def process(poster, topics, tmp: Path, ig_cfg=None):
             data["template"] = choose(data, True)   # a new photo should be visible unless the admin chose otherwise
 
     validate(data, topics)                 # same checks as the daily run (highlight must be in headline, ...)
-    data["instagram"] = instagram_caption.refresh(data, ig_cfg)  # admin-written captions (custom) are kept
+    if tpf:  # Instagram is The Prime Feed only; admin-written captions (custom) are kept
+        data["instagram"] = instagram_caption.refresh(data, ig_cfg)
     data["image"] = str(photo) if photo else None
     out = tmp / pid
     result = (tpf_render.render([data], out, out) if tpf else render([data], out, out))[0]

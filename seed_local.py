@@ -78,8 +78,9 @@ for r, p in zip(render_tpf(TPF, out, base_dir, names=[f"T{i:02d}" for i in range
     print(f"  tpf        {p['category']:22s} -> {p['template']}")
 ALL = STORIES + TPF
 ig_cfg = instagram_caption.load_config()
-for p in ALL:  # Instagram caption + hashtags per brand, as the daily run does
+for p in ALL:  # Instagram caption + hashtags for The Prime Feed only, as the daily run does
     p.pop("_src_image", None)
-    p["instagram"] = instagram_caption.for_poster(p, ig_cfg)
+    if p.get("brand") == "tpf":
+        p["instagram"] = instagram_caption.for_poster(p, ig_cfg)
 (out / "posters.json").write_text(json.dumps(ALL, ensure_ascii=False, indent=1))
 store.cmd_upload(str(out), NOW.strftime("%H%M"))

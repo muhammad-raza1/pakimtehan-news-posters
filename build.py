@@ -156,7 +156,7 @@ def cmd_render():
         p.pop("image", None)
 
     ig_cfg = instagram_caption.load_config()
-    for p in posts + tpf_posts:  # Instagram caption + hashtags, per brand (no AI, story fields only)
+    for p in tpf_posts:  # Instagram caption + hashtags: The Prime Feed only (Pak Imtehan goes to the website, not Instagram)
         p["instagram"] = instagram_caption.for_poster(p, ig_cfg)
     (out / "posters.json").write_text(json.dumps(posts + tpf_posts, ensure_ascii=False, indent=1))
     md = [f"# Pak Imtehan posters — {now.strftime('%A %-d %B %Y')}\n",
