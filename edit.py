@@ -15,6 +15,7 @@ from pathlib import Path
 
 from yaml import safe_load
 
+import instagram_caption
 import store
 from build import ROOT, save_photo, validate
 from render import NEEDS_PHOTO, NO_PHOTO_ONLY, TEMPLATES, render
@@ -44,7 +45,7 @@ def apply_changes(data, changes):
         raise ValueError("the headline cannot be empty")
 
 
-def process(poster, topics, tmp: Path):
+def process(poster, topics, tmp: Path, ig_cfg=None):
     pid, data, edit = poster["id"], dict(poster["data"]), poster["edit"] or {}
     apply_changes(data, edit.get("changes") or {})
 
@@ -77,6 +78,7 @@ def process(poster, topics, tmp: Path):
             data["template"] = choose(data, True)   # a new photo should be visible unless the admin chose otherwise
 
     validate(data, topics)                 # same checks as the daily run (highlight must be in headline, ...)
+    data["instagram"] = instagram_caption.refresh(data, ig_cfg)  # admin-written captions (custom) are kept
     data["image"] = str(photo) if photo else None
     out = tmp / pid
     result = (tpf_render.render([data], out, out) if tpf else render([data], out, out))[0]
@@ -95,13 +97,14 @@ def process(poster, topics, tmp: Path):
 
 def main():
     topics = safe_load(open(ROOT / "config" / "sources.yaml", encoding="utf-8"))["topics"]
+    ig_cfg = instagram_caption.load_config()
     todo = store.edits()
     print(f"{len(todo)} poster(s) waiting for edits")
     failed = 0
     with tempfile.TemporaryDirectory() as d:
         for poster in todo:
             try:
-                process(poster, topics, Path(d))
+                process(poster, topics, Path(d), ig_cfg)
             except Exception as e:  # noqa: BLE001 - keep the previous version, report why
                 failed += 1
                 print(f"  {poster['id']}: FAILED {e}")

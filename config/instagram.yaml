@@ -1,0 +1,52 @@
+# Instagram caption and hashtag rules, read by instagram_caption.py. Hashtags use letters, digits, underscore only.
+# The server posts the captions; no keys belong here.
+
+brands:
+  pakimtehan:
+    brand_tags: ["#PakImtehan", "#CurrentAffairs"]
+    extra_tags: ["#CSS", "#PMS"]  # exam tags, Pak Imtehan only
+    cta: "Follow @pakimtehan for daily current affairs for exams."
+  tpf:
+    brand_tags: ["#ThePrimeFeed", "#PrimeFeedNews"]
+    cta: "Follow @theprimefeed for daily news that matters."
+
+# Per category id (the Live News ids from story.py). "default" is used when the story has no known category.
+category_tags:
+  pakistan-affairs: ["#PakistanAffairs", "#PakistanNews"]
+  international-affairs: ["#WorldNews", "#InternationalAffairs"]
+  politics-governance: ["#PakistanPolitics", "#Governance"]
+  economy: ["#PakistanEconomy", "#Economy"]
+  geopolitics: ["#Geopolitics", "#WorldNews"]
+  security-defence: ["#PakistanSecurity", "#NationalSecurity"]
+  science-technology: ["#Technology", "#Science"]
+  climate-environment: ["#Climate", "#ClimateChange"]
+  education: ["#PakistanEducation", "#Education"]
+  default: ["#Pakistan", "#News"]
+
+# Padding for every category (international-affairs and geopolitics use only these and the code fallbacks).
+neutral_tags: ["#News", "#Headlines", "#NewsUpdate", "#DailyNews"]
+
+# Lowercase words never used as hashtags (matched as substrings of the tag body).
+banned:
+  - nsfw
+  - killed
+  - dead
+  - death
+  - blast
+  - explosion
+  - attack
+  - terror
+  - rape
+  - suicide
+  - bomb
+  - murder
+  - massacre
+  - shooting
+  - follow4follow
+  - like4like
+
+max_hashtags: 12
+min_hashtags: 8
+
+# Limit for the summary paragraph of the caption (hook, source and CTA are extra).
+caption_max_chars: 300

@@ -82,3 +82,8 @@ Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old pos
 - Gemini per run: ~18 requests, ~31k input tokens.
 - D1 free: 5 GB, 100k writes/day. Each poster ~0.6 MB (image + photo as base64); rows deleted on
   approve/reject, so storage stays small.
+
+## Instagram captions (every poster, both brands)
+- `instagram_caption.py` (rules in `config/instagram.yaml`, brands `pakimtehan` and `tpf`): caption + hashtags from story fields only, no AI.
+- `build.py` sets `p["instagram"]` on every poster before `posters.json`; `edit.py` recomputes it after text edits unless `instagram.custom` is true.
+- The server posts these captions; no keys or tokens in this repo. Tests: `tests/test_instagram_caption.py`.

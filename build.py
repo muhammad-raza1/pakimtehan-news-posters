@@ -15,6 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 import factcheck
+import instagram_caption
 from fetch_news import fetch_all
 from images import candidates
 from render import render
@@ -154,6 +155,9 @@ def cmd_render():
             save_photo(p["image"], out / p["photo_file"])
         p.pop("image", None)
 
+    ig_cfg = instagram_caption.load_config()
+    for p in posts + tpf_posts:  # Instagram caption + hashtags, per brand (no AI, story fields only)
+        p["instagram"] = instagram_caption.for_poster(p, ig_cfg)
     (out / "posters.json").write_text(json.dumps(posts + tpf_posts, ensure_ascii=False, indent=1))
     md = [f"# Pak Imtehan posters — {now.strftime('%A %-d %B %Y')}\n",
           "Review and approve these in the Pak Imtehan dashboard → News Posters.\n"]
