@@ -1,0 +1,69 @@
+{% extends "_layout.html" %}
+{# A full newspaper front page: masthead, double rules, headline, standfirst, photo with caption across two columns,
+   an "In brief" column, and a figure or quote box when the story has one. Always paper and ink (not skinned). Photo optional. #}
+{% block style %}
+body, .poster { background: #f4f4f2; color: #0a0a0a; }
+.pg { position: absolute; left: 54px; right: 54px; top: 40px; bottom: 34px; display: flex; flex-direction: column; }
+.ear { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #0a0a0a;
+       font: 700 15px/1 "Space Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
+.ear img { height: 34px; }
+.mast { margin-top: 12px; text-align: center; font: 900 112px/1 "Playfair Display", serif; letter-spacing: -.025em; }
+.dl { margin-top: 12px; border-top: 4px solid #0a0a0a; border-bottom: 1px solid #0a0a0a; padding: 9px 0 8px; position: relative;
+      display: flex; justify-content: space-between; font: 700 15px/1 "Space Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
+.dl::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; border-top: 1px solid #0a0a0a; }
+.dl .k { color: #e5192d; }
+h1 { margin-top: 22px; font: 900 {{ '82px' if p.image else '110px' }}/1.02 "Playfair Display", serif; letter-spacing: -.02em; text-transform: none; max-height: {{ '270px' if p.image else '430px' }}; }
+h1 mark { background: none; color: #e5192d; font-style: italic; padding: 0; }
+.stand { margin-top: 14px; font: italic 400 27px/1.38 "Lora", Georgia, serif; color: #333; max-height: 116px; overflow: hidden; }
+.body { flex: 1; min-height: 0; margin-top: 22px; padding-top: 20px; border-top: 2px solid #0a0a0a; display: grid; gap: 0 32px;
+        grid-template-columns: {{ '2fr 1fr' if p.image else '1fr 1fr 1fr' }}; }
+.lead { display: flex; flex-direction: column; min-height: 0; }
+.ph { flex: 1; min-height: 0; overflow: hidden; background: #0a0a0a; }
+.ph .photo { filter: grayscale(1) contrast(1.15); }
+.cap { margin-top: 8px; font: 400 14px/1.35 "Inter", sans-serif; color: #4a4a4a; }
+.cap b { color: #0a0a0a; }
+.txt { font: 400 {{ '24px' if p.image else '31px' }}/1.48 "Lora", Georgia, serif; overflow: hidden; }
+.txt::first-letter { float: left; font: 900 86px/.82 "Playfair Display", serif; padding: 6px 10px 0 0; color: #e5192d; }
+.cols2 { grid-column: span 2; column-count: 2; column-gap: 32px; column-rule: 1px solid #c7c7c7; }
+.side { border-left: 1px solid #c7c7c7; padding-left: 28px; margin-left: -4px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.side h2 { font: 700 15px/1 "Space Mono", monospace; letter-spacing: .16em; text-transform: uppercase; padding-bottom: 10px; border-bottom: 3px solid #0a0a0a; }
+.side ol { list-style: none; counter-reset: n; }
+.side li { counter-increment: n; display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #c7c7c7; font: 500 {{ '21px' if p.image else '24px' }}/1.38 "Inter", sans-serif; }
+.side li::before { content: counter(n); font: 900 34px/1 "Playfair Display", serif; color: #e5192d; min-width: 22px; }
+.box { margin-top: 18px; background: #0a0a0a; color: #fff; padding: 20px 22px; }
+.box .v { font: 400 74px/1 "Anton", sans-serif; color: #e5192d; white-space: nowrap; overflow: hidden; }
+.box .l { margin-top: 8px; font: 700 15px/1.3 "Space Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.box .q { font: italic 400 26px/1.3 "Instrument Serif", serif; }
+.box .q::before { content: "\201C"; display: block; font: 400 70px/.6 "Anton", sans-serif; color: #e5192d; margin-bottom: 6px; }
+.box .w { margin-top: 10px; font: 700 14px/1 "Space Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: #c7c7c7; }
+.ft { margin-top: 14px; padding-top: 10px; border-top: 1px solid #0a0a0a; display: flex; justify-content: space-between; gap: 20px;
+      font: 700 15px/1.2 "Space Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="pg">
+    <div class="ear"><span>World &amp; Pakistan</span><img src="{{ logo_k }}"><span>Daily briefing</span></div>
+    <div class="mast">The Prime Feed</div>
+    <div class="dl"><span data-field="date">{{ p.date }}</span><span class="k" data-field="kicker">{{ 'Breaking' if p.breaking else p.kicker }}</span><span>Front page</span></div>
+    <h1 data-field="headline" data-fit="{{ 270 if p.image else 430 }}" data-min="44">{{ p.headline_html }}</h1>
+    {% if p.image %}<p class="stand" data-field="summary">{{ p.summary }}</p>{% endif %}
+    <div class="body">
+      {% if p.image %}
+      <div class="lead">
+        <div class="ph" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+        {% if p.credit %}<div class="cap" data-field="credit"><b>Photo:</b> {{ p.credit }}</div>{% endif %}
+      </div>
+      {% else %}
+      <div class="txt cols2" data-field="summary">{{ p.summary }}</div>
+      {% endif %}
+      <div class="side">
+        {% if p.key_points %}<h2>In brief</h2>
+        <ol data-field="summary">{% for k in p.key_points|head(3 if (p.stat and p.stat.value) or p.quote else 4) %}<li>{{ k }}</li>{% endfor %}</ol>{% endif %}
+        {% if p.stat and p.stat.value %}<div class="box" data-field="stat"><div class="v" data-fitw="1">{{ p.stat.value }}</div><div class="l">{{ p.stat.label }}</div></div>
+        {% elif p.quote %}<div class="box" data-field="quote"><div class="q">{{ p.quote }}</div><div class="w" data-field="speaker">{{ p.speaker }}</div></div>{% endif %}
+      </div>
+    </div>
+    <div class="ft"><span data-field="source">Source: {{ p.source }}</span><span>The Prime Feed</span></div>
+  </div>
+</div>
+{% endblock %}

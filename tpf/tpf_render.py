@@ -31,12 +31,17 @@ LAYOUTS = {
     "tpf-base": {"photo"}, "tpf-mosaic": {"photo", "points"}, "tpf-stat-photo": {"stat", "photo"},
     "tpf-quote-photo": {"quote", "photo"}, "tpf-newsprint": set(), "tpf-index": {"points"},
     "tpf-ticker": set(), "tpf-sidebar": set(), "tpf-minimal": set(), "tpf-quote-solemn": {"quote", "photo"},
+    "tpf-gazette": set(),
 }
 # Layouts made for a short headline (they set it very large).
 SHORT_ONLY = {"tpf-ticker": 90, "tpf-minimal": 110, "tpf-type": 140}
 # Every Pak Imtehan design, recoloured for TPF by tpf/port_pi.py (tpf/templates/pi/). They keep their own colour theme,
 # so the skin and font of the look do not apply to them. Id = "tpf-pi-<Pak Imtehan catalog id>".
-PI_SKIP = {"quote-blue", "quote-navy"}   # client: not for TPF (tpf-quote-solemn replaces them)
+# Client rules for TPF: no repeated designs in other colours (one colour version per layout), and these are out:
+# quote cards (tpf-quote-solemn replaces them), explainer circles, the light statement, the old newspaper (tpf-gazette replaces it).
+PI_SKIP = {"quote-blue", "quote-navy", "circle-navy", "circle-deep", "newspaper",
+           "bold-navy", "bold-ice", "statement-ice", "data-navy", "data-ice", "notes-sky", "notes-blue",
+           "cover-navy", "dossier-ice", "tech-blue", "notebook-sky"}
 PI = {f"tpf-pi-{t['id']}": t for t in
       yaml.safe_load((ROOT / "templates" / "catalog.yaml").read_text(encoding="utf-8"))["templates"] if t["id"] not in PI_SKIP}
 for _id, _t in PI.items():
@@ -172,7 +177,7 @@ def html_for(p, look, base: Path):
     dark = SKINS[look["skin"]]
     return env.get_template(f"{look['layout']}.html").render(
         p=data, look=look, root=ROOT.as_uri(),
-        logo=f"{assets}/tpf-logo-{'white' if dark else 'black'}.png", logo_w=f"{assets}/tpf-logo-white.png",
+        logo=f"{assets}/tpf-logo-{'white' if dark else 'black'}.png", logo_w=f"{assets}/tpf-logo-white.png", logo_k=f"{assets}/tpf-logo-black.png",
         logo_ghost=f"{assets}/tpf-logo-{'black' if look['skin'] in ('crimson', 'blood') or not dark else 'white'}.png")
 
 
