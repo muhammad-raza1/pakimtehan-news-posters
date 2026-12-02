@@ -19,7 +19,7 @@ STORY = {"kicker": "World", "date": "2 Dec 2026", "source": "Reuters", "credit":
 ALLOWED = {"#e5192d", "#9d0f1f", "#c8121f", "#7d0b18", "#050505", "#0a0a0a", "#000", "#000000", "#fff", "#ffffff",
            "#c7c7c7", "#8a8a8a", "#f4f4f2", "#141414", "#2a2a2a", "#cfcfcb", "#e4e4e1", "#d4d4d4", "#bdbdbd", "#333",
            "#9d9d9d", "#161616", "#efefef", "#555", "#dcdcdc", "#1b1b1b", "#b5b5b5", "#3a3a3a", "#4a4a4a", "#262626",
-           "#e2e2e2", "#d6d6d6"}
+           "#e2e2e2", "#d6d6d6", "#0000", "#c8121f", "#efefef", "#d4d4d4", "#dcdcdc"}
 
 
 def story(**kw):
@@ -30,9 +30,19 @@ class TemplatesTest(unittest.TestCase):
     def test_every_layout_skin_font_renders(self):
         for t in T.DESIGNS:
             for skin in T.SKINS:
-                html = T.html_for(story(image="/tmp/x.jpg"), {"layout": t, "skin": skin, "font": "serif"}, ROOT)
-                self.assertIn(f"sk-{skin}", html)
-                self.assertIn("The Prime Feed", html)
+                for img in ("/tmp/x.jpg", None):
+                    html = T.html_for(story(image=img), {"layout": t, "skin": skin, "font": "serif"}, ROOT)
+                    if t not in T.PI:
+                        self.assertIn(f"sk-{skin}", html)
+                    self.assertTrue("tpf-logo" in html or "The Prime Feed" in html, t)
+                    self.assertNotRegex(re.sub(r"file:///[^\"')\s]+", "", html), r"(?i)pakimtehan\.com|Imtehan|your exam|current affairs|logo-navy|CSS &amp; PMS")
+
+    def test_every_pak_imtehan_design_has_a_tpf_copy(self):
+        import yaml
+        ids = [t["id"] for t in yaml.safe_load((ROOT / "templates/catalog.yaml").read_text())["templates"]]
+        self.assertEqual(sorted(f"tpf-pi-{i}" for i in ids if i not in T.PI_SKIP), sorted(T.PI))
+        for t in T.PI.values():
+            self.assertTrue((ROOT / "tpf/templates/pi" / f"{t['layout']}.html").exists(), "run python tpf/port_pi.py")
         for f in T.FONTS:
             self.assertIn(f"ft-{f}", T.html_for(story(), {"layout": "tpf-type", "skin": "noir", "font": f}, ROOT))
 
@@ -44,7 +54,7 @@ class TemplatesTest(unittest.TestCase):
             self.assertIn(f".ft-{f} ", css)
 
     def test_palette(self):
-        for f in (ROOT / "tpf/templates").glob("*.*"):
+        for f in (ROOT / "tpf/templates").rglob("*.*"):
             for hexc in re.findall(r"#[0-9a-fA-F]{3,8}\b", f.read_text()):
                 self.assertIn(hexc.lower(), ALLOWED, f"{f.name}: {hexc} is outside the TPF palette")
 
@@ -63,7 +73,7 @@ class ChooserTest(unittest.TestCase):
 
     def test_one_run_is_varied(self):
         looks = self.run_feed(15, [], random.Random(1))
-        self.assertGreaterEqual(len({x["layout"] for x in looks}), 12)
+        self.assertEqual(len({x["layout"] for x in looks}), 15)
         self.assertEqual(len({x["skin"] for x in looks}), len(T.SKINS))
         self.assertEqual(len({x["font"] for x in looks}), len(T.FONTS))
 
@@ -89,8 +99,8 @@ class ChooserTest(unittest.TestCase):
             self.assertNotIn(T.choose_look(p, True)["layout"], T.SHORT_ONLY)
 
     def test_saved_look_is_kept_and_legacy_posters_keep_old_style(self):
-        p = story(template="tpf-split", look={"layout": "tpf-split", "skin": "blood", "font": "serif"})
-        self.assertEqual(T.look_for(p, True), {"layout": "tpf-split", "skin": "blood", "font": "serif"})
+        p = story(template="tpf-frame", look={"layout": "tpf-frame", "skin": "blood", "font": "serif"})
+        self.assertEqual(T.look_for(p, True), {"layout": "tpf-frame", "skin": "blood", "font": "serif"})
         self.assertEqual(T.look_for(story(template="tpf-type"), False)["skin"], "crimson")
         # photo removed from a photo layout: a new layout, same skin and font
         new = T.look_for(p, False)

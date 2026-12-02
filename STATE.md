@@ -89,8 +89,10 @@ Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; re
   TPF text edits unless `instagram.custom`. Server (`pi_user_server` v3) auto-posts TPF posters on approve
   (env INSTAGRAM_TPF_USER_ID / _ACCESS_TOKEN, never in repos). Local demo: `~/claude-ai-things/pakimtehan-local/`.
   Tests: `tests/test_instagram_caption.py`.
-- TPF DESIGNS (2 Dec, client: "TPF posters look the same"): `tpf/tpf_render.py` = 20 layouts x 8 skins (colours/photo
-  treatment, black/white/silver/red only) x 6 headline fonts. Chooser spreads each run over the most layouts and avoids looks from
+- TPF DESIGNS (2 Dec, client: "TPF posters look the same"): `tpf/tpf_render.py` = 19 TPF layouts x 8 skins (colours/photo
+  treatment, black/white/silver/red only) x 6 headline fonts, PLUS TPF copies of the Pak Imtehan designs (client loves them):
+  `python tpf/port_pi.py` regenerates tpf/templates/pi/ from templates/ (rerun after any PI template change); ids `tpf-pi-<id>`.
+  Client removed: split, explainer, PI quote cards (replaced by `tpf-quote-solemn`). Chooser spreads each run over the most layouts and avoids looks from
   recent runs (Worker state `recent_tpf_looks`, 150 kept). Poster data keeps `look` {layout, skin, font}; edits keep it.
   Headlines grow to fill short stories. Review: `python tpf/library.py [--skins]` -> tpf/out/library/. Tests: tests/test_tpf_designs.py.
 - RELEASE 2 Dec: zips in ~/claude-ai-things/pakimtehan-release-2026-12-02/ (server 24af9f8 = IG 30-min gap default, committed

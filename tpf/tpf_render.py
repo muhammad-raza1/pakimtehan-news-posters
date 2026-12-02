@@ -4,14 +4,16 @@ Same input and same return shape as render.render(), so build.py, edit.py and ma
 Palette from the logo: black, white, silver and the TPF red. No AI is called here.
 
 A poster's look = LAYOUT (tpf/templates/<layout>.html) + SKIN (colours, photo treatment) + FONT (headline type):
-20 layouts x 8 skins x 6 fonts. The chooser spreads a run over as many layouts as possible and avoids the looks used
+18 TPF layouts x 8 skins x 6 fonts, plus TPF copies of every Pak Imtehan design (tpf/templates/pi/). The chooser spreads a run over as many layouts as possible and avoids the looks used
 in recent runs (`recent`, kept in the Worker state `recent_tpf_looks`), so the feed looks different every hour.
 """
 import io
 import random
+import re
 from collections import Counter
 from pathlib import Path
 
+import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -25,15 +27,32 @@ ROOT = HERE.parent
 LAYOUTS = {
     "tpf-breaking": {"photo"}, "tpf-cover": {"photo"}, "tpf-light": set(), "tpf-type": set(),
     "tpf-quote": {"quote"}, "tpf-stat": {"stat"},
-    "tpf-split": {"photo"}, "tpf-frame": {"photo"}, "tpf-band": {"photo"}, "tpf-circle": {"photo"},
+    "tpf-frame": {"photo"}, "tpf-band": {"photo"}, "tpf-circle": {"photo"},
     "tpf-base": {"photo"}, "tpf-mosaic": {"photo", "points"}, "tpf-stat-photo": {"stat", "photo"},
     "tpf-quote-photo": {"quote", "photo"}, "tpf-newsprint": set(), "tpf-index": {"points"},
-    "tpf-ticker": set(), "tpf-sidebar": set(), "tpf-explainer": set(), "tpf-minimal": set(),
+    "tpf-ticker": set(), "tpf-sidebar": set(), "tpf-minimal": set(), "tpf-quote-solemn": {"quote", "photo"},
 }
-DESIGNS = list(LAYOUTS)
-NEEDS_PHOTO = {t for t, need in LAYOUTS.items() if "photo" in need}
 # Layouts made for a short headline (they set it very large).
 SHORT_ONLY = {"tpf-ticker": 90, "tpf-minimal": 110, "tpf-type": 140}
+# Every Pak Imtehan design, recoloured for TPF by tpf/port_pi.py (tpf/templates/pi/). They keep their own colour theme,
+# so the skin and font of the look do not apply to them. Id = "tpf-pi-<Pak Imtehan catalog id>".
+PI_SKIP = {"quote-blue", "quote-navy"}   # client: not for TPF (tpf-quote-solemn replaces them)
+PI = {f"tpf-pi-{t['id']}": t for t in
+      yaml.safe_load((ROOT / "templates" / "catalog.yaml").read_text(encoding="utf-8"))["templates"] if t["id"] not in PI_SKIP}
+for _id, _t in PI.items():
+    LAYOUTS[_id] = ({"photo"} if _t.get("photo") == "required" else set()) | {"stat" if n == "stat" else "quote" for n in _t.get("needs") or []}
+    if _t.get("chars"):
+        SHORT_ONLY[_id] = _t["chars"][1] + 20
+DESIGNS = list(LAYOUTS)
+NEEDS_PHOTO = {t for t, need in LAYOUTS.items() if "photo" in need}
+_WORDS = {"blue": "red", "Blue": "Red", "navy": "black", "Navy": "Black", "sky": "silver", "ice": "light"}
+
+
+def label(layout):
+    """Name shown in the dashboard's design list."""
+    if layout in PI:
+        return "TPF " + re.sub(r"[A-Za-z]+", lambda m: _WORDS.get(m.group(0), m.group(0)), PI[layout]["label"])
+    return "TPF " + layout[4:].replace("-", " ").title()
 SKINS = {  # id -> dark background (white logo)?
     "noir": True, "paper": False, "crimson": True, "silver": False,
     "colour": True, "white": False, "graphite": True, "blood": True,
@@ -102,7 +121,7 @@ def choose_look(p, has_photo, used=None, recent=(), rng=None):
 
     def bonus(t):
         b = 0.0
-        if have["quote"] and t in ("tpf-quote", "tpf-quote-photo"):
+        if have["quote"] and t in ("tpf-quote", "tpf-quote-photo", "tpf-quote-solemn"):
             b += 0.8
         if have["stat"] and t in ("tpf-stat", "tpf-stat-photo"):
             b += 0.8
@@ -145,6 +164,10 @@ def look_for(p, has_photo, used=None, recent=(), rng=None):
 
 def html_for(p, look, base: Path):
     data = dict(p, headline_html=headline_html(p), image=to_uri(p.get("image"), base))
+    if look["layout"] in PI:   # a recoloured Pak Imtehan design: its own theme, no exam (syllabus) tags
+        entry = PI[look["layout"]]
+        data.update(syllabus=[], edition="", why="")
+        return env.get_template(f"pi/{entry['layout']}.html").render(p=data, root=ROOT.as_uri(), theme=entry.get("theme"))
     assets = ROOT.as_uri() + "/tpf/assets"
     dark = SKINS[look["skin"]]
     return env.get_template(f"{look['layout']}.html").render(

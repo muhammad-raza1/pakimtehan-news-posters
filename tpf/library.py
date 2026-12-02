@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 from render import launch_chromium  # noqa: E402
-from tpf.tpf_render import DESIGNS, FONTS, SKINS, html_for  # noqa: E402
+from tpf.tpf_render import DESIGNS, FONTS, PI, SKINS, html_for, label as T_LABEL  # noqa: E402
 
 STORY = {
     "kicker": "World", "breaking": False, "date": "2 Dec 2026", "source": "Reuters", "credit": "Sample / Test",
@@ -39,7 +39,7 @@ def shoot(page, html, out: Path):
 
 
 def sheet(items, path: Path, cols=5):
-    w, h, lab = 324, 405, 30
+    w, h, lab = 288, 360, 28
     rows = (len(items) + cols - 1) // cols
     canvas = Image.new("RGB", (cols * (w + 12) + 12, rows * (h + lab + 12) + 12), "#777")
     draw = ImageDraw.Draw(canvas)
@@ -78,8 +78,8 @@ def main():
             items = []
             for i, t in enumerate(DESIGNS):
                 look = {"layout": t, "skin": skins[i % len(skins)], "font": fonts[i % len(fonts)]}
-                items.append((f"{t[4:]} / {look['skin']} / {look['font']}", shoot(page, html_for(story, look, out), tmp)))
-            sheet(items, out / "layouts.jpg")
+                items.append((T_LABEL(t) if t in PI else f"{t[4:]} / {look['skin']} / {look['font']}", shoot(page, html_for(story, look, out), tmp)))
+            sheet(items, out / "layouts.jpg", cols=7)
         browser.close()
 
 

@@ -1,0 +1,28 @@
+{% extends "_layout.html" %}
+{# The speaker's words, large and centred over the full photo, in the quiet style of "Solemn". Needs a quote and a photo. #}
+{% block style %}
+.pic { position: absolute; inset: 0; }
+.pic::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(0,0,0,.66), rgba(0,0,0,.3) 34%, rgba(0,0,0,.42) 60%, rgba(0,0,0,.94) 100%); }
+.poster { background: #000; }
+.k { position: absolute; left: 0; right: 0; top: 200px; z-index: 3; text-align: center; font: 700 20px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; color: #fff; }
+.k::after { content: ""; display: block; width: 90px; height: 6px; margin: 26px auto 0; background: var(--accent); }
+.sk-white .k::after, .sk-crimson .k::after { background: #fff; }
+.q { position: absolute; left: 90px; right: 90px; top: 290px; height: 560px; z-index: 3; display: flex; align-items: center; justify-content: center; text-align: center; }
+.q > span { display: block; max-height: 560px; font: italic 400 96px/1.04 var(--serif); color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.4); }
+.who { position: absolute; left: 0; right: 0; top: 885px; z-index: 3; text-align: center; font: 800 24px/1.2 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: #fff; }
+.ctx { position: absolute; left: 150px; right: 150px; top: 945px; height: 120px; z-index: 3; text-align: center; font: 500 27px/1.45 var(--sans); color: #e2e2e2; overflow: hidden; }
+.d { position: absolute; left: 0; right: 0; top: 1100px; z-index: 3; text-align: center; }
+.d .date { color: #e2e2e2; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="pic tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+  {% with top_over=true %}{% include "_top.html" %}{% endwith %}
+  <div class="k" data-field="kicker">{{ 'Breaking' if p.breaking else p.kicker }}</div>
+  <div class="q" data-field="quote"><span class="q-t" data-fit="560" data-min="44">&ldquo;{{ p.quote }}&rdquo;</span></div>
+  <div class="who" data-field="speaker">{{ p.speaker or p.kicker }}</div>
+  <div class="ctx" data-field="headline" data-fit="120" data-min="18">{{ p.headline }}</div>
+  <div class="d"><span class="date" data-field="date">{{ p.date }}</span></div>
+  {% with foot_over=true %}{% include "_foot.html" %}{% endwith %}
+</div>
+{% endblock %}

@@ -22,7 +22,7 @@
     document.querySelectorAll('[data-fit]').forEach(el => {
       const maxH = +el.dataset.fit, min = +(el.dataset.min || 28);
       let size = parseFloat(getComputedStyle(el).fontSize);
-      if (el.matches('h1, h1 > span, .q')) {
+      if (el.matches('h1, h1 > span, .q, .q-t')) {
         const cap = size * 1.35;
         while (el.scrollHeight <= maxH && !spills(el) && size < cap) { size += 2; el.style.fontSize = size + 'px'; }
       }
