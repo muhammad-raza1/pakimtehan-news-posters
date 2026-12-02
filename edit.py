@@ -85,6 +85,8 @@ def process(poster, topics, tmp: Path, ig_cfg=None):
     result = (tpf_render.render([data], out, out) if tpf else render([data], out, out))[0]
     data.pop("image", None)
     data["template"] = result["template"]
+    if result.get("look"):
+        data["look"] = result["look"]   # The Prime Feed: skin + font, kept on every later edit
     data["file"] = Path(result["file"]).name
     data["regions"] = result.get("regions", {})
     data["photo_file"] = f"{pid}-photo.jpg" if photo else None

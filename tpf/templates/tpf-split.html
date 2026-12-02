@@ -1,0 +1,27 @@
+{% extends "_layout.html" %}
+{# Photo fills the left column top to bottom, story on the right. Needs a photo. #}
+{% block style %}
+.pic { position: absolute; left: 0; top: 0; bottom: 0; width: 470px; }
+.edge { position: absolute; left: 470px; top: 0; bottom: 0; width: 12px; background: var(--accent); }
+.top { left: 530px; right: 50px; flex-direction: column; align-items: flex-start; gap: 18px; }
+.txt { position: absolute; left: 530px; right: 50px; top: 240px; bottom: 130px; display: flex; flex-direction: column; }
+h1 { margin-top: 26px; font-size: calc(80px * var(--scale)); max-height: 560px; }
+.sum { margin-top: 26px; font-size: 25px; line-height: 1.42; max-height: 300px; }
+.foot { left: 530px; right: 50px; }
+.foot .credit { display: none; }
+.cap { position: absolute; left: 24px; bottom: 24px; z-index: 3; color: #fff; font: 400 13px/1.3 var(--sans); opacity: .75; max-width: 420px; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="pic tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+  {% if p.credit %}<div class="cap" data-field="credit">Photo: {{ p.credit }}</div>{% endif %}
+  <div class="edge"></div>
+  {% include "_top.html" %}
+  <div class="txt">
+    <div>{% include "_kicker.html" %}</div>
+    <h1 data-field="headline" data-fit="560" data-min="44">{{ p.headline_html }}</h1>
+    <p class="sum" data-field="summary" data-fit="300" data-min="19">{{ p.summary }}</p>
+  </div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}

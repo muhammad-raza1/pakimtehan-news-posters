@@ -1,0 +1,22 @@
+{% extends "_layout.html" %}
+{# Full-bleed photo cut by a solid band that carries the headline. Needs a photo. #}
+{% block style %}
+.bg { position: absolute; inset: 0; }
+.bg::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 75%, rgba(0,0,0,.85) 100%); }
+.band { position: absolute; left: 0; right: 0; top: 640px; background: var(--accent); color: var(--on-accent); padding: 46px 60px 50px; z-index: 3; }
+.band .pill { background: var(--on-accent); color: var(--accent); }
+h1 { margin-top: 22px; font-size: calc(84px * var(--scale)); max-height: 380px; }
+h1 mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .12em; }
+.poster { background: #000; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="bg tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+  {% with top_over=true %}{% include "_top.html" %}{% endwith %}
+  <div class="band">
+    <div>{% include "_kicker.html" %}</div>
+    <h1 data-field="headline" data-fit="380" data-min="44">{{ p.headline_html }}</h1>
+  </div>
+  {% with foot_over=true %}{% include "_foot.html" %}{% endwith %}
+</div>
+{% endblock %}

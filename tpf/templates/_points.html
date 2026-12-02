@@ -1,0 +1,1 @@
+{% if p.key_points %}<ul class="pts" data-field="summary">{% for k in p.key_points|head(n or 3) %}<li>{{ k }}</li>{% endfor %}</ul>{% else %}<p class="sum" style="font-size:28px;line-height:1.42" data-field="summary">{{ p.summary }}</p>{% endif %}

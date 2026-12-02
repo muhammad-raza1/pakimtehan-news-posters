@@ -1,0 +1,25 @@
+{% extends "_layout.html" %}
+{# The speaker's words over the photo. Needs a quote and a photo. #}
+{% block style %}
+.bg { position: absolute; inset: 0; }
+.bg::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,.15) 26%, rgba(0,0,0,.82) 55%, #000 100%); }
+.txt { position: absolute; left: 60px; right: 60px; top: 460px; bottom: 130px; display: flex; flex-direction: column; justify-content: flex-end; z-index: 3; }
+.mk { width: 110px; height: 14px; background: var(--accent); margin-bottom: 30px; }
+.q { font: italic 400 72px/1.1 var(--serif); max-height: 480px; }
+.who { margin-top: 30px; font: 800 24px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.ctx { margin-top: 14px; font: 500 24px/1.4 var(--sans); color: #d6d6d6; max-height: 70px; overflow: hidden; }
+.poster { background: #000; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="bg tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+  {% with top_over=true %}{% include "_top.html" %}{% endwith %}
+  <div class="txt over">
+    <div class="mk"></div>
+    <div class="q" data-field="quote" data-fit="480" data-min="36">&ldquo;{{ p.quote }}&rdquo;</div>
+    <div class="who" data-field="speaker">{{ p.speaker or p.kicker }}</div>
+    <div class="ctx" data-field="headline">{{ p.headline }}</div>
+  </div>
+  {% with foot_over=true %}{% include "_foot.html" %}{% endwith %}
+</div>
+{% endblock %}

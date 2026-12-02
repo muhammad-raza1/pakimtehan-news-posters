@@ -1,0 +1,23 @@
+{% extends "_layout.html" %}
+{# Quiet and centred: a lot of space, thin rules, the headline in the middle. No photo needed. #}
+{% block style %}
+.lg { position: absolute; left: 0; right: 0; top: 80px; display: flex; justify-content: center; }
+.lg .logo { height: 84px; }
+.r { position: absolute; left: 340px; right: 340px; height: 2px; background: var(--accent); }
+.r.a { top: 330px; } .r.b { top: 1020px; }
+.k { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font: 800 22px/1 var(--sans); letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+h1 { position: absolute; left: 110px; right: 110px; top: 380px; height: 600px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: calc(100px * var(--scale)); }
+h1 > span { display: block; max-height: 600px; }
+.d { position: absolute; left: 0; right: 0; top: 1060px; text-align: center; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="lg"><img class="logo" src="{{ logo }}"></div>
+  <div class="k" data-field="kicker">{{ 'Breaking' if p.breaking else p.kicker }}</div>
+  <div class="r a"></div>
+  <h1 class="ink" data-field="headline"><span data-fit="600" data-min="44">{{ p.headline_html }}</span></h1>
+  <div class="r b"></div>
+  <div class="d"><span class="date" data-field="date">{{ p.date }}</span></div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}

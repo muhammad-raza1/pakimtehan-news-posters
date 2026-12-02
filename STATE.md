@@ -1,6 +1,6 @@
 # Where we are (keep under ~80 lines; replace stale lines, don't append history)
 
-Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old posters wiped; deployed, hourly cron live)
+Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; release zips built; NOT merged/deployed yet)
 
 ## How posters are made now
 - GitHub Action `.github/workflows/free-ai-posters.yml` runs the pipeline with free AI
@@ -89,3 +89,12 @@ Last updated: 2026-11-26 (Worker keeps unapproved posters 10 h only; all old pos
   TPF text edits unless `instagram.custom`. Server (`pi_user_server` v3) auto-posts TPF posters on approve
   (env INSTAGRAM_TPF_USER_ID / _ACCESS_TOKEN, never in repos). Local demo: `~/claude-ai-things/pakimtehan-local/`.
   Tests: `tests/test_instagram_caption.py`.
+- TPF DESIGNS (2 Dec, client: "TPF posters look the same"): `tpf/tpf_render.py` = 20 layouts x 8 skins (colours/photo
+  treatment, black/white/silver/red only) x 6 headline fonts. Chooser spreads each run over the most layouts and avoids looks from
+  recent runs (Worker state `recent_tpf_looks`, 150 kept). Poster data keeps `look` {layout, skin, font}; edits keep it.
+  Headlines grow to fill short stories. Review: `python tpf/library.py [--skins]` -> tpf/out/library/. Tests: tests/test_tpf_designs.py.
+- RELEASE 2 Dec: zips in ~/claude-ai-things/pakimtehan-release-2026-12-02/ (server 24af9f8 = IG 30-min gap default, committed
+  locally in pi_user_server, not pushed; dashboard dist 0bc1ca2). New server env: INSTAGRAM_TPF_USER_ID, _ACCESS_TOKEN,
+  INSTAGRAM_IMAGE_SECRET, INSTAGRAM_PUBLIC_BASE_URL. Still to do: merge instagram-automation -> main (user OK needed), upload zips,
+  then Worker cron on.
+

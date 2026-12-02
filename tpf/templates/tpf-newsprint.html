@@ -1,0 +1,24 @@
+{% extends "_layout.html" %}
+{# A newspaper front page: masthead, rules, headline, photo (optional) and columns. #}
+{% block style %}
+.mast { position: absolute; left: 60px; right: 60px; top: 50px; text-align: center; font: 400 92px/1 "DM Serif Display", serif; letter-spacing: -.01em; }
+.meta { position: absolute; left: 60px; right: 60px; top: 160px; padding: 12px 0; border-top: 3px solid var(--fg); border-bottom: 1px solid var(--fg);
+        display: flex; justify-content: space-between; font: 700 18px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.meta .k { color: var(--accent); }
+h1 { position: absolute; left: 60px; right: 60px; top: 222px; font-size: calc({{ '86px' if p.image else '112px' }} * var(--scale)); max-height: {{ '310px' if p.image else '560px' }}; text-align: center; }
+.pic { position: absolute; left: 60px; right: 60px; top: 560px; height: 380px; }
+.cols { position: absolute; left: 60px; right: 60px; top: {{ '965px' if p.image else '810px' }}; bottom: 120px; column-count: 2; column-gap: 50px; column-rule: 1px solid var(--rule);
+        font: 400 {{ '25px' if p.image else '31px' }}/1.45 "Lora", Georgia, serif; overflow: hidden; }
+.cols p + p { margin-top: 10px; }
+.cols p:first-child::first-letter { float: left; font: 400 74px/.9 "DM Serif Display", serif; padding: 4px 8px 0 0; color: var(--accent); }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="mast">The Prime Feed</div>
+  <div class="meta"><span data-field="date">{{ p.date }}</span><span class="k" data-field="kicker">{{ 'Breaking' if p.breaking else p.kicker }}</span></div>
+  <h1 class="ink" data-field="headline" data-fit="{{ 310 if p.image else 560 }}" data-min="40">{{ p.headline_html }}</h1>
+  {% if p.image %}<div class="pic tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>{% endif %}
+  <div class="cols" data-field="summary"><p>{{ p.summary }}</p>{% for k in p.key_points|head(3) %}<p>{{ k }}</p>{% endfor %}</div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}

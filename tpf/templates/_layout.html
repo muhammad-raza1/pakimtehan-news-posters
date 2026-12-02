@@ -6,15 +6,31 @@
 <link rel="stylesheet" href="{{ root }}/tpf/templates/tpf.css">
 <style>{% block style %}{% endblock %}</style>
 </head>
-<body>
+<body class="sk-{{ look.skin }} ft-{{ look.font }}">
 {% block body %}{% endblock %}
 <script>
   // Shrink any [data-fit] text until it fits its max height, so long headlines never overflow.
+  // Headlines and quotes also GROW (up to 1.35x) when they are short, so short stories do not leave empty space,
+  // but never past their max height or out of the box that holds them.
+  function spills(el) {
+    const box = el.closest('.txt, .panel, .card, .tile, .boxes, .g, .band');
+    if (!box) return false;
+    const bottom = box.getBoundingClientRect().bottom;
+    return [...box.children].some(c => c.getBoundingClientRect().bottom > bottom + 1);
+  }
   function fitAll() {
     document.querySelectorAll('[data-fit]').forEach(el => {
       const maxH = +el.dataset.fit, min = +(el.dataset.min || 28);
       let size = parseFloat(getComputedStyle(el).fontSize);
-      while (el.scrollHeight > maxH && size > min) { size -= 2; el.style.fontSize = size + 'px'; }
+      if (el.matches('h1, h1 > span, .q')) {
+        const cap = size * 1.35;
+        while (el.scrollHeight <= maxH && !spills(el) && size < cap) { size += 2; el.style.fontSize = size + 'px'; }
+      }
+      while ((el.scrollHeight > maxH || spills(el)) && size > min) { size -= 2; el.style.fontSize = size + 'px'; }
+    });
+    document.querySelectorAll('[data-fitw]').forEach(el => {   // one-line text (big numbers): shrink to the width
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth && size > 60) { size -= 4; el.style.fontSize = size + 'px'; }
     });
     document.body.dataset.ready = '1';
   }

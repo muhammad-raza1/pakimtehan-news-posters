@@ -22,6 +22,7 @@ import requests
 ROOT = Path(__file__).resolve().parent
 SEEN = ROOT / "state" / "seen.json"
 RECENT = ROOT / "state" / "recent_templates.json"
+TPF_RECENT = ROOT / "state" / "recent_tpf_looks.json"
 STORIES = ROOT / "state" / "recent_stories.json"
 
 
@@ -90,6 +91,9 @@ def cmd_pull_state():
     recent = api("GET", "/state/recent_templates")["value"] or []
     RECENT.write_text(json.dumps(recent))
     print(f"{len(recent)} recently used design(s) -> {RECENT.relative_to(ROOT)}")
+    tpf_recent = api("GET", "/state/recent_tpf_looks")["value"] or []
+    TPF_RECENT.write_text(json.dumps(tpf_recent))
+    print(f"{len(tpf_recent)} recent Prime Feed look(s) -> {TPF_RECENT.relative_to(ROOT)}")
     stories = api("GET", "/state/recent_stories")["value"] or []
     STORIES.write_text(json.dumps(stories, ensure_ascii=False))
     print(f"{len(stories)} story(ies) that already have a poster -> {STORIES.relative_to(ROOT)}")
@@ -100,11 +104,13 @@ def cmd_push_state(date):
     api("PUT", "/state/seen", {"value": seen})
     if RECENT.exists():
         api("PUT", "/state/recent_templates", {"value": json.loads(RECENT.read_text())})
+    if TPF_RECENT.exists():
+        api("PUT", "/state/recent_tpf_looks", {"value": json.loads(TPF_RECENT.read_text())})
     if STORIES.exists():
         api("PUT", "/state/recent_stories", {"value": json.loads(STORIES.read_text())})
     from select_template import CATALOG  # the design list the dashboard's editor shows (one source of truth: catalog.yaml)
     from tpf.tpf_render import DESIGNS as TPF_DESIGNS, NEEDS_PHOTO as TPF_NEEDS_PHOTO
-    tpf = [{"id": d, "label": "TPF " + d[4:].title(), "family": "tpf", "photo": "required" if d in TPF_NEEDS_PHOTO else "optional"}
+    tpf = [{"id": d, "label": "TPF " + d[4:].replace("-", " ").title(), "family": "tpf", "photo": "required" if d in TPF_NEEDS_PHOTO else "optional"}
            for d in TPF_DESIGNS]   # The Prime Feed designs; the server only offers them for TPF posters
     api("PUT", "/state/catalog", {"value": [{k: t.get(k) for k in ("id", "label", "family", "photo", "needs")} for t in CATALOG] + tpf})
     api("PUT", "/state/last_run", {"value": date})

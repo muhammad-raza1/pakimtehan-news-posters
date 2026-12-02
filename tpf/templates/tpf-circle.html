@@ -1,0 +1,23 @@
+{% extends "_layout.html" %}
+{# Photo in a big circle on the right, the story below it. Needs a photo. #}
+{% block style %}
+.pic { position: absolute; right: -60px; top: 120px; width: 680px; height: 680px; border-radius: 50%; border: 14px solid var(--accent); }
+.pic .photo, .pic::before { border-radius: 50%; }
+.k { position: absolute; left: 60px; top: 200px; width: 320px; }
+.k .big { margin-top: 26px; font: 800 30px/1.25 var(--sans); color: var(--muted); letter-spacing: .04em; }
+.txt { position: absolute; left: 60px; right: 60px; top: 840px; bottom: 130px; display: flex; flex-direction: column; }
+h1 { font-size: calc(80px * var(--scale)); max-height: 270px; }
+.sum { margin-top: 20px; font-size: 25px; line-height: 1.42; max-height: 110px; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  {% include "_top.html" %}
+  <div class="pic tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>
+  <div class="k">{% include "_kicker.html" %}{% if p.key_points %}<p class="big" data-field="summary" data-fit="420" data-min="18">{{ p.key_points[0] }}</p>{% endif %}</div>
+  <div class="txt">
+    <h1 data-field="headline" data-fit="270" data-min="40">{{ p.headline_html }}</h1>
+    <p class="sum" data-field="summary" data-fit="110" data-min="18">{{ p.summary }}</p>
+  </div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}

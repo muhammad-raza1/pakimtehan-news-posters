@@ -1,0 +1,22 @@
+{% extends "_layout.html" %}
+{# Type only: ticker bands repeat the topic above and below a huge headline. #}
+{% block style %}
+.tk { position: absolute; left: -40px; right: -40px; height: 74px; background: var(--accent); color: var(--on-accent); white-space: nowrap; overflow: hidden;
+      font: 800 28px/74px var(--sans); letter-spacing: .2em; text-transform: uppercase; }
+.tk.a { top: 160px; transform: rotate(-2deg); }
+.tk.b { top: 1110px; transform: rotate(-2deg); background: var(--fg); color: var(--bg); }
+.tk span { margin-right: 40px; }
+.tk span::after { content: "\25A0"; margin-left: 40px; font-size: .6em; vertical-align: .2em; }
+h1 { position: absolute; left: 60px; right: 60px; top: 290px; height: 780px; display: flex; align-items: center; font-size: calc(140px * var(--scale)); }
+h1 > span { display: block; max-height: 780px; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  {% include "_top.html" %}
+  {% set k = 'Breaking' if p.breaking else p.kicker %}
+  <div class="tk a" data-field="kicker">{% for i in range(8) %}<span>{{ k }}</span>{% endfor %}</div>
+  <h1 data-field="headline"><span data-fit="760" data-min="56">{{ p.headline_html }}</span></h1>
+  <div class="tk b">{% for i in range(10) %}<span>The Prime Feed</span>{% endfor %}</div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}

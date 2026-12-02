@@ -1,0 +1,27 @@
+{% extends "_layout.html" %}
+{# A solid column on the left carries the topic, written upwards. Photo optional. #}
+{% block style %}
+.col { position: absolute; left: 0; top: 0; bottom: 0; width: 150px; background: var(--accent); color: var(--on-accent); }
+.col span { position: absolute; left: 50%; bottom: 140px; transform-origin: 0 0; transform: rotate(-90deg) translateY(-50%); white-space: nowrap;
+            font: 400 84px/1 "Anton", sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+.top { left: 210px; }
+.pic { position: absolute; left: 210px; right: 60px; top: 150px; height: 440px; }
+.txt { position: absolute; left: 210px; right: 60px; top: {{ '630px' if p.image else '200px' }}; bottom: 130px; display: flex; flex-direction: column; }
+h1 { font-size: calc({{ '80px' if p.image else '118px' }} * var(--scale)); max-height: {{ '350px' if p.image else '640px' }}; }
+.sum { margin-top: 24px; font-size: 26px; line-height: 1.42; max-height: {{ '140px' if p.image else '300px' }}; }
+.foot { left: 210px; }
+.foot b { white-space: nowrap; }
+.foot .credit { max-width: 280px; }
+{% endblock %}
+{% block body %}
+<div class="poster">
+  <div class="col" data-field="kicker"><span>{{ 'Breaking' if p.breaking else p.kicker }}</span></div>
+  {% include "_top.html" %}
+  {% if p.image %}<div class="pic tinted" data-field="photo"><img class="photo" src="{{ p.image }}"></div>{% endif %}
+  <div class="txt">
+    <h1 class="ul" data-field="headline" data-fit="{{ 350 if p.image else 640 }}" data-min="42">{{ p.headline_html }}</h1>
+    <p class="sum" data-field="summary" data-fit="{{ 140 if p.image else 300 }}" data-min="19">{{ p.summary }}</p>
+  </div>
+  {% include "_foot.html" %}
+</div>
+{% endblock %}
