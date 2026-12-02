@@ -10,8 +10,8 @@ Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; re
   with all values + the photo, id `<date>_<HHMM batch>-<nn>`. GitHub no longer stores posters.
 
 ## Worker (`cloudflare/worker/`, https://pakimtehan-posters.<subdomain>.workers.dev)
-- **PAUSED (13 Nov): Worker cron removed (`crons = []`) until the client meeting.** Crons take
-  up to 15 min to propagate: set test times 20+ min ahead. GitHub's own cron was removed (never fired).
+- LIVE: Worker cron `7 * * * *` deployed 26 Nov; the Action runs hourly from `main` (checked 2 Dec). Crons take up to
+  15 min to propagate. GitHub's own cron was removed (never fired).
 - Storage API (Bearer STORE_TOKEN): list/get/file/edit/render/delete posters, state (seen links, last_run).
 - Edits: dashboard -> server -> Worker `POST /posters/<id>/edit` -> starts `poster-edit.yml` ->
   `edit.py` re-renders with the admin's exact text/photo -> rev+1 -> server sync shows it pending again.
@@ -96,5 +96,7 @@ Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; re
 - RELEASE 2 Dec: zips in ~/claude-ai-things/pakimtehan-release-2026-12-02/ (server 24af9f8 = IG 30-min gap default, committed
   locally in pi_user_server, not pushed; dashboard dist 0bc1ca2). New server env: INSTAGRAM_TPF_USER_ID, _ACCESS_TOKEN,
   INSTAGRAM_IMAGE_SECRET, INSTAGRAM_PUBLIC_BASE_URL. Still to do: merge instagram-automation -> main (user OK needed), upload zips,
-  then Worker cron on.
+  then test. Worker needs no redeploy (cron already live).
+- automation-bot (TPF Studio / Worker Instagram publisher) DISCARDED by the client 2 Dec: branch deleted, kept as tag
+  `archive/automation-bot`. Instagram = server posts approved TPF posters only.
 
