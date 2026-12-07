@@ -1,6 +1,6 @@
 # Where we are (keep under ~80 lines; replace stale lines, don't append history)
 
-Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; release zips built; NOT merged/deployed yet)
+Last updated: 2026-12-07 (instagram-automation merged to main; production release zips built; Meta app + token done)
 
 ## How posters are made now
 - GitHub Action `.github/workflows/free-ai-posters.yml` runs the pipeline with free AI
@@ -96,10 +96,16 @@ Last updated: 2026-12-02 (TPF design library: 20 layouts x 8 skins x 6 fonts; re
   cards (-> `tpf-quote-solemn`), explainer circles, light statement, PI newspaper (-> `tpf-gazette` newspaper front page). Chooser spreads each run over the most layouts and avoids looks from
   recent runs (Worker state `recent_tpf_looks`, 150 kept). Poster data keeps `look` {layout, skin, font}; edits keep it.
   Headlines grow to fill short stories. Review: `python tpf/library.py [--skins]` -> tpf/out/library/. Tests: tests/test_tpf_designs.py.
-- RELEASE 2 Dec: zips in ~/claude-ai-things/pakimtehan-release-2026-12-02/ (server 24af9f8 = IG 30-min gap default, committed
-  locally in pi_user_server, not pushed; dashboard dist 0bc1ca2). New server env: INSTAGRAM_TPF_USER_ID, _ACCESS_TOKEN,
-  INSTAGRAM_IMAGE_SECRET, INSTAGRAM_PUBLIC_BASE_URL. Still to do: merge instagram-automation -> main (user OK needed), upload zips,
-  then test. Worker needs no redeploy (cron already live).
+- RELEASE 7 Dec: instagram-automation merged to main (a9b2653, TPF designs live from the next hourly run). Zips in
+  ~/claude-ai-things/pakimtehan-release-2026-12-07/: server pi_user_server-v3-3cb6505.zip (src + package*.json ONLY; never ship
+  .htaccess/.env/scripts) incl. rate-limit fix (News Posters/Live News/images skip the global 300/15 min -> no more 429s);
+  dashboard V3.zip built with VITE_API_URL=https://api.dashboard.pakimtehan.com (.env.local would bake '/'). Upload server first.
+  Worker unchanged since 26 Nov deploy (no redeploy needed). pi_user_server 3cb6505 committed locally, not pushed.
+- META (7 Dec): app "The Prime Feed" (1168275612264463, In development, business verification skipped), business portfolio
+  The Prime Feed owns @the.primefeed (IG id 17841447561845355, Instagram Tester). No Facebook Page. Token = system user
+  "theprimefeed" (Business Settings), Never expires, instagram_basic + instagram_content_publish. Server env:
+  INSTAGRAM_TPF_USER_ID/_ACCESS_TOKEN/_IMAGE_SECRET, INSTAGRAM_PUBLIC_BASE_URL=https://api.dashboard.pakimtehan.com, DRY_RUN=true first.
+  The first token was pasted in chat: revoke + regenerate before go-live.
 - automation-bot (TPF Studio / Worker Instagram publisher) DISCARDED by the client 2 Dec: branch deleted, kept as tag
   `archive/automation-bot`. Instagram = server posts approved TPF posters only.
 
