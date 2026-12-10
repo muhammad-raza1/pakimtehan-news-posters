@@ -1,6 +1,6 @@
 # Where we are (keep under ~80 lines; replace stale lines, don't append history)
 
-Last updated: 2026-12-07 (instagram-automation merged to main; production release zips built; Meta app + token done)
+Last updated: 2026-12-10 (added ARY News, Dunya News, Express News; own photos from outlets; Instagram posting works)
 
 ## How posters are made now
 - GitHub Action `.github/workflows/free-ai-posters.yml` runs the pipeline with free AI
@@ -109,4 +109,9 @@ Last updated: 2026-12-07 (instagram-automation merged to main; production releas
   The first token was pasted in chat: revoke + regenerate before go-live.
 - automation-bot (TPF Studio / Worker Instagram publisher) DISCARDED by the client 2 Dec: branch deleted, kept as tag
   `archive/automation-bot`. Instagram = server posts approved TPF posters only.
-
+- 10 Dec: sources 27 -> 30: ARY News (rss, own photo), Express News (express.pk Urdu rss, own photo, AI translates; Express Tribune already
+  covers English), Dunya News (no RSS: Google News fallback, so NO own photo -> stock photo). `own_images: true` in sources.yaml: photo from
+  the feed or the article's og:image (own domain only), full size via `full_size()`, >=800 px landscape, credit = outlet name, always picked
+  over stock (`_own` candidate in build.py photos / ai_editor photos). Tests: tests/test_own_images.py.
+- 10 Dec: Instagram posting works (token = system user + Unified Login configuration 1480794194201032). Server env: INSTAGRAM_DRY_RUN (not
+  DRY_RUN), INSTAGRAM_MIN_GAP_MINUTES (default 0 = instant), logs in <app>/logs/app-*.log + errors-*.log. LiteSpeed kills idle Node after 300 s.

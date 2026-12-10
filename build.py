@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw
 
 import factcheck
 import instagram_caption
-from fetch_news import fetch_all
-from images import candidates
+from fetch_news import fetch_all, full_size
+from images import candidates, own_candidate
 from render import render
 from select_template import RECENT_KEEP, choose
 from story import normalize_story
@@ -49,7 +49,10 @@ def cmd_fetch():
     cap = cfg["settings"].get("posters_per_run", cfg["settings"].get("posters_per_day", 15))
     want = min(cap, max(3, len(items) // 3))  # about one poster per three unseen headlines (outlets repeat stories)
     (WORK / "headlines.txt").write_text(
-        f"TOPICS: {', '.join(cfg['topics'])}\nPOSTERS WANTED: {want}\n\n"
+        f"TOPICS: {', '.join(cfg['topics'])}\nPOSTERS WANTED: {want}\n"
+        + ("NOTE: headlines from Express News are in Urdu. Translate them faithfully into English and add nothing "
+           "that is not in the headline or teaser.\n" if any(it.get("lang") == "ur" for it in items) else "")
+        + "\n"
         "id | source | headline | teaser\n" + "\n".join(lines) + "\n")
     print(f"{len(items)} new headlines -> work/headlines.txt")
 
@@ -58,8 +61,20 @@ def cmd_photos():
     posts = json.loads(POSTS.read_text())
     pdir = WORK / "photos"
     pdir.mkdir(parents=True, exist_ok=True)
+    heads = json.loads((WORK / "headlines.json").read_text())
     for i, p in enumerate(posts, 1):
-        cands = candidates(p.get("image_query", ""), pdir, f"p{i}") if p.get("image_query") else []
+        # A story from an outlet that supplies its own photo (own_images in sources.yaml) uses it first; only when it
+        # has none (or it is too small) do the free photo libraries run as before.
+        own = None
+        for h in (heads[k] for k in p.get("story_ids", []) if isinstance(k, int) and 0 <= k < len(heads)):
+            if h.get("image"):
+                own = own_candidate([full_size(h["image"]), h["image"]], pdir, f"p{i}", h["source"], h["link"])
+                if own:
+                    break
+        cands = candidates(p.get("image_query", ""), pdir, f"p{i}", want=2 if own else 3) if p.get("image_query") else []
+        if own:
+            cands.insert(0, own)
+            print(f"post {i}: using {own['credit']}'s own photo")
         p["candidates"] = cands
         if cands:  # one labelled contact sheet per post, so Claude can judge all options in one look
             thumbs = [Image.open(c["image"]).convert("RGB") for c in cands]

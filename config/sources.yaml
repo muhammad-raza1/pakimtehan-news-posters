@@ -1,5 +1,8 @@
-# The client's 27 media channels. `rss` = direct feed. Channels without a public feed
+# The client's 30 media channels. `rss` = direct feed. Channels without a public feed
 # (or with a blocked one) fall back to Google News RSS filtered to that site (`site`).
+# `own_images: true` = use that outlet's own photo for the poster when the story has one (feed image, else the article's
+# og:image, accepted only from the outlet's own domain); otherwise the usual free-photo search runs. `lang: ur` = Urdu feed
+# (the AI translates the headline into English).
 # Paywalled outlets: we only ever read headline + teaser from the feed, never the article.
 sources:
   - {name: Dawn,                         rss: "https://www.dawn.com/feeds/home",                          site: dawn.com}
@@ -28,6 +31,9 @@ sources:
   - {name: The Economist,                rss: "https://www.economist.com/international/rss.xml",           site: economist.com}
   - {name: Financial Times,              rss: "https://www.ft.com/world?format=rss",                       site: ft.com}
   - {name: Arab News,                    rss: "https://www.arabnews.com/rss.xml",                          site: arabnews.com}
+  - {name: ARY News,                     rss: "https://arynews.tv/feed/",                                  site: arynews.tv,  own_images: true}
+  - {name: Dunya News,                                                                                      site: dunyanews.tv, own_images: true}
+  - {name: Express News,                 rss: "https://www.express.pk/feed/",                              site: express.pk,  own_images: true, lang: ur}
 
 # The client's topic list (from "List .docx")
 topics:

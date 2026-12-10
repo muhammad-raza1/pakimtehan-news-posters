@@ -174,7 +174,7 @@ PROVIDERS = [("pexels", _pexels), ("unsplash", _unsplash), ("pixabay", _pixabay)
              ("openverse", _openverse), ("commons", _commons)]
 
 
-def _download(url, path):
+def _download(url, path, min_width=MIN_WIDTH):
     """Save `url` to `path` if it is a real, wide-enough photo. Returns its width or 0."""
     try:
         r = requests.get(url, headers=UA, timeout=TIMEOUT, stream=True)
@@ -192,7 +192,7 @@ def _download(url, path):
     except Exception:
         path.unlink(missing_ok=True)
         return 0
-    if width < MIN_WIDTH or width / max(height, 1) < 1.05:
+    if width < min_width or width / max(height, 1) < 1.05:
         path.unlink(missing_ok=True)
         return 0
     return width
@@ -264,3 +264,15 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["check"]:
         sys.exit(0 if check() else 1)
     print(__doc__)
+
+
+def own_candidate(urls, dest_dir: Path, prefix: str, outlet: str, link: str):
+    """The outlet's own photo for a story, as a candidate like the stock ones (credit = the outlet's name), or None.
+    Tries each URL in order (full-size first); anything under 800 px wide or not landscape is rejected."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    path = dest_dir / f"{prefix}-own.jpg"
+    for url in urls:
+        if url and _download(url, path, min_width=800):
+            return {"image": str(path), "credit": outlet, "image_source": link, "title": f"{outlet} photo",
+                    "_provider": "own", "_own": True}
+    return None

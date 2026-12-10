@@ -581,6 +581,10 @@ def cmd_photos():
         sheet = WORK / "photos" / f"sheet-{i}.jpg"
         labels = [chr(97 + j) for j in range(len(p.get("candidates", [])))]
         p["photo"] = None
+        if p.get("candidates") and p["candidates"][0].get("_own"):   # the outlet's own photo always wins
+            p["photo"] = "a"
+            print(f"  post {i}: photo a ({p['candidates'][0]['credit']}'s own photo)")
+            continue
         if not sheet.exists() or not labels:
             continue
         for spec in providers:
