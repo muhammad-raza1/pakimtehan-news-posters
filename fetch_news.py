@@ -2,6 +2,7 @@
 import calendar
 import html
 import re
+import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote_plus, urljoin, urlparse
@@ -10,6 +11,7 @@ import feedparser
 import requests
 import yaml
 
+socket.setdefaulttimeout(20)  # feedparser has no timeout of its own; one stuck feed must not hang the run
 UA = "Mozilla/5.0 (X11; Linux x86_64) PakImtehanNewsBot/1.0"
 
 
@@ -70,8 +72,16 @@ def _parse(url):
     return f.entries if not f.bozo or f.entries else []
 
 
+def google_query_url(query, days=1):
+    return f"https://news.google.com/rss/search?q={quote_plus(f'{query} when:{days}d')}&hl=en-PK&gl=PK&ceid=PK:en"
+
+
 def fetch_source(src, max_age_hours, max_items):
-    """Direct RSS first; if it is missing, broken or stale, fall back to Google News for that site."""
+    """Direct RSS first; if it is missing, broken or stale, fall back to Google News for that site.
+    A `query` source is a Google News search over any outlet."""
+    if src.get("query"):
+        return src["name"], "google-news", _collect(src, _parse(google_query_url(src["query"], -(-int(src.get("max_age_hours", max_age_hours)) // 24))),
+                                                    "google-news", src.get("max_age_hours", max_age_hours), max_items)
     items = _collect(src, _parse(src["rss"]), "rss", max_age_hours, max_items) if src.get("rss") else []
     if items or not src.get("site"):
         return src["name"], "rss", items
@@ -80,7 +90,7 @@ def fetch_source(src, max_age_hours, max_items):
 
 
 def _collect(src, entries, via, max_age_hours, max_items):
-    cutoff = time.time() - max_age_hours * 3600
+    cutoff = time.time() - src.get("max_age_hours", max_age_hours) * 3600
     items = []
     for e in entries:
         ts = e.get("published_parsed") or e.get("updated_parsed")
@@ -88,10 +98,14 @@ def _collect(src, entries, via, max_age_hours, max_items):
         if epoch and epoch < cutoff:
             continue
         title = clean(e.get("title"), 200)
+        outlet = src["name"]
         if via == "google-news":  # Google News appends " - Outlet"
+            m = re.search(r"\s+-\s+([^-]+)$", title)
+            if m and src.get("query"):
+                outlet = m.group(1).strip()
             title = re.sub(r"\s+-\s+[^-]+$", "", title)
         items.append({
-            "source": src["name"],
+            "source": outlet,
             "title": title,
             "summary": clean(e.get("summary") or e.get("description")) if via == "rss" else "",
             "link": e.get("link"),
@@ -101,6 +115,10 @@ def _collect(src, entries, via, max_age_hours, max_items):
             img = _entry_image(e) or _og_image(e.get("link") or "", src.get("site", ""))
             if img:
                 items[-1]["image"] = img
+        if src.get("section"):
+            items[-1]["section"] = src["section"]
+        if src.get("hide_source"):
+            items[-1]["hide_source"] = True
         if src.get("lang"):
             items[-1]["lang"] = src["lang"]
         if len(items) >= max_items:

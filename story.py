@@ -11,7 +11,8 @@ Everything here is plain text; the server and website sanitise it again before u
 import re
 
 CATEGORIES = ["pakistan-affairs", "international-affairs", "politics-governance", "economy", "geopolitics",
-              "security-defence", "science-technology", "climate-environment", "education"]
+              "security-defence", "science-technology", "climate-environment", "education",
+              "sports", "fuel-prices", "food-dining", "weather"]
 
 # Syllabus topic -> category, used when the AI gives no (or an unknown) category.
 _FROM_TOPIC = {
@@ -24,6 +25,8 @@ _FROM_TOPIC = {
     "international": "international-affairs",
     "governance": "politics-governance", "constitution": "politics-governance", "politics": "politics-governance",
     "pakistan": "pakistan-affairs",
+    "sports": "sports", "fuel": "fuel-prices", "restaurants": "food-dining", "weather": "weather",
+    "new tech": "science-technology",
 }
 
 

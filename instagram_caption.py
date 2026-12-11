@@ -28,7 +28,8 @@ TAG_RE = re.compile(r"^#[A-Za-z0-9_]{1,100}$")
 NON_LOCAL = {"international-affairs", "geopolitics"}
 FALLBACK_NEUTRAL = ["#NewsUpdate", "#Headlines", "#DailyNews", "#News"]
 CATEGORY_IDS = ["pakistan-affairs", "international-affairs", "politics-governance", "economy", "geopolitics",
-                "security-defence", "science-technology", "climate-environment", "education"]
+                "security-defence", "science-technology", "climate-environment", "education",
+                "sports", "fuel-prices", "food-dining", "weather"]
 STOPWORDS = {
     "a", "an", "the", "and", "or", "of", "in", "on", "at", "to", "for", "from", "by", "with", "as",
     "after", "before", "over", "amid", "into", "about", "against", "between", "than", "without",

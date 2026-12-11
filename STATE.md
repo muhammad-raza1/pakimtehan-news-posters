@@ -1,6 +1,6 @@
 # Where we are (keep under ~80 lines; replace stale lines, don't append history)
 
-Last updated: 2026-12-10 (added ARY News, Dunya News, Express News; own photos from outlets; Instagram posting works)
+Last updated: 2026-12-11 (new topics for both brands: sports, fuel prices, restaurants, weather, new tech; Startup Pakistan feed with hidden source)
 
 ## How posters are made now
 - GitHub Action `.github/workflows/free-ai-posters.yml` runs the pipeline with free AI
@@ -8,6 +8,11 @@ Last updated: 2026-12-10 (added ARY News, Dunya News, Express News; own photos f
 - 15 posters per run (`config/sources.yaml` -> `posters_per_run`), JPEG q90 4:4:4 (~235 KB each).
 - Output: stored in the Cloudflare Worker `pakimtehan-posters` (D1 database `pakimtehan-posters`)
   with all values + the photo, id `<date>_<HHMM batch>-<nn>`. GitHub no longer stores posters.
+
+## Extra topics (11 Dec, client): Sports, Fuel prices, Restaurants (new/branches), Weather, New tech in Pakistan
+- `config/sources.yaml`: `query:` sources (Google News search, outlet read from result), `section:` tag shown to the editor as `[Sports]` etc.,
+  per-source `max_age_hours`, `hide_source: true` (Startup Pakistan: its name never appears on the poster/story; fallback "Local reports").
+- New categories sports, fuel-prices, food-dining, weather (story.py, ai_editor prompt, catalog, instagram hashtags). One pipeline feeds both PI and TPF.
 
 ## Worker (`cloudflare/worker/`, https://pakimtehan-posters.<subdomain>.workers.dev)
 - LIVE: Worker cron `7 * * * *` deployed 26 Nov; the Action runs hourly from `main` (checked 2 Dec). Crons take up to

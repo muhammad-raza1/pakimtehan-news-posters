@@ -45,7 +45,7 @@ def cmd_fetch():
     print(f"  {len(items) - len(fresh)} headline(s) repeat a story that already has a poster")
     items = fresh
     (WORK / "headlines.json").write_text(json.dumps(items, ensure_ascii=False, indent=1))
-    lines = [f"{i} | {it['source']} | {it['title']} | {it['summary'][:220]}" for i, it in enumerate(items)]
+    lines = [f"{i} | {it['source']} | {it['title']} | {it['summary'][:220]}" + (f" | [{it['section']}]" if it.get("section") else "") for i, it in enumerate(items)]
     cap = cfg["settings"].get("posters_per_run", cfg["settings"].get("posters_per_day", 15))
     want = min(cap, max(3, len(items) // 3))  # about one poster per three unseen headlines (outlets repeat stories)
     (WORK / "headlines.txt").write_text(
@@ -53,7 +53,7 @@ def cmd_fetch():
         + ("NOTE: headlines from Express News are in Urdu. Translate them faithfully into English and add nothing "
            "that is not in the headline or teaser.\n" if any(it.get("lang") == "ur" for it in items) else "")
         + "\n"
-        "id | source | headline | teaser\n" + "\n".join(lines) + "\n")
+        "id | source | headline | teaser | [section, when given]\n" + "\n".join(lines) + "\n")
     print(f"{len(items)} new headlines -> work/headlines.txt")
 
 
@@ -138,8 +138,15 @@ def cmd_render():
         p.update({"image": pick["image"], "credit": pick["credit"], "image_source": pick["image_source"]} if pick
                  else {"image": None, "credit": ""})
         picked = [heads[i] for i in p.get("story_ids", []) if 0 <= i < len(heads)]
+        hidden = {h["source"] for h in picked if h.get("hide_source")}  # outlets whose name is never printed
+        if hidden:
+            shown = [o.strip() for o in p.get("source", "").split(",") if o.strip() and o.strip() not in hidden]
+            p["source"] = ", ".join(shown) or "Local reports"
+            picked_labels = [h for h in picked if not h.get("hide_source")]
+        else:
+            picked_labels = picked
         p["links"] = [h["link"] for h in picked]
-        normalize_story(p, sources=[{"label": h["source"][:60], "url": h["link"]} for h in picked
+        normalize_story(p, sources=[{"label": h["source"][:60], "url": h["link"]} for h in picked_labels
                                     if str(h["link"]).startswith(("http://", "https://"))])
         p["date"] = now.strftime("%-d %b %Y")
         p["edition"] = "Daily Current Affairs"

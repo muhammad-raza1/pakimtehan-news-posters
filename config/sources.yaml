@@ -3,6 +3,8 @@
 # `own_images: true` = use that outlet's own photo for the poster when the story has one (feed image, else the article's
 # og:image, accepted only from the outlet's own domain); otherwise the usual free-photo search runs. `lang: ur` = Urdu feed
 # (the AI translates the headline into English).
+# `query` = no fixed outlet: a Google News search (any outlet); the outlet name is read from the result. `section` tells the editor
+# what the story is for (Sports, Fuel prices, ...). `hide_source: true` = never print this outlet's name on the poster.
 # Paywalled outlets: we only ever read headline + teaser from the feed, never the article.
 sources:
   - {name: Dawn,                         rss: "https://www.dawn.com/feeds/home",                          site: dawn.com}
@@ -34,6 +36,20 @@ sources:
   - {name: ARY News,                     rss: "https://arynews.tv/feed/",                                  site: arynews.tv,  own_images: true}
   - {name: Dunya News,                                                                                      site: dunyanews.tv, own_images: true}
   - {name: Express News,                 rss: "https://www.express.pk/feed/",                              site: express.pk,  own_images: true, lang: ur}
+  - {name: Startup Pakistan,             rss: "https://startuppakistan.com.pk/feed/",                site: startuppakistan.com.pk, hide_source: true}
+  - {name: ProPakistani,                 rss: "https://propakistani.pk/feed/",                            site: propakistani.pk, section: Technology}
+  - {name: Dawn Sport,                   rss: "https://www.dawn.com/feeds/sport",                          site: dawn.com, section: Sports}
+  - {name: "Sports: cricket",            query: "Pakistan cricket",                                       section: Sports}
+  - {name: "Sports: football",           query: "football Premier League OR Champions League OR World Cup", section: Sports}
+  - {name: "Sports: tennis",             query: "tennis ATP OR WTA OR Grand Slam",                        section: Sports}
+  - {name: "Sports: major events",       query: "Olympics OR Formula 1 OR hockey Pakistan",               section: Sports}
+  - {name: "Fuel prices",                query: "petrol price Pakistan",                                  section: Fuel prices}
+  - {name: "Fuel prices (diesel)",       query: "diesel price Pakistan per litre",                        section: Fuel prices}
+  - {name: "New restaurants",            query: "new restaurant Multan OR Karachi OR Islamabad",         section: Restaurants, max_age_hours: 96}
+  - {name: "Restaurant branches",        query: "restaurant new branch Pakistan",                         section: Restaurants, max_age_hours: 96}
+  - {name: "Weather",                    query: "Pakistan weather forecast Karachi Lahore Islamabad",     section: Weather}
+  - {name: "Weather (alerts)",           query: "PMD weather alert Pakistan rain OR heatwave OR fog OR cold", section: Weather}
+  - {name: "New tech in Pakistan",       query: "Pakistan tech startup OR launch OR AI",                   section: Technology, max_age_hours: 48}
 
 # The client's topic list (from "List .docx")
 topics:
@@ -64,6 +80,11 @@ topics:
   - Foreign Policy
   - Constitution & Law
   - Governance & Public Policy
+  - Sports
+  - Fuel Prices
+  - Restaurants & Dining
+  - Weather
+  - New Tech in Pakistan
 
 settings:
   posters_per_run: 15         # posters made by ONE run at most (the Worker starts a run every hour); fewer when there are few new stories

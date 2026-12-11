@@ -21,6 +21,10 @@ category_tags:
   science-technology: ["#Technology", "#Science"]
   climate-environment: ["#Climate", "#ClimateChange"]
   education: ["#PakistanEducation", "#Education"]
+  sports: ["#Sports", "#PakistanSports"]
+  fuel-prices: ["#PetrolPrice", "#PakistanEconomy"]
+  food-dining: ["#PakistanFood", "#Foodies"]
+  weather: ["#PakistanWeather", "#Weather"]
   default: ["#Pakistan", "#News"]
 
 # Padding for every category (international-affairs and geopolitics use only these and the code fallbacks).

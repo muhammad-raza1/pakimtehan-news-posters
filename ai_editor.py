@@ -72,7 +72,12 @@ Choosing stories:
 - Prefer Pakistan, its foreign relations, economy, governance and security, plus major world events.
 - Each poster must cover a DIFFERENT story and topic. Never two posters about the same event,
   person or company.
-- Skip sports, celebrity, crime, lifestyle and gossip, and anything you cannot state neutrally.
+- Besides current affairs, the client also wants these topics covered: Sports (football, cricket, tennis and other
+  major sport), fuel prices in Pakistan, new restaurants and new restaurant branches (Multan, Karachi, Islamabad and
+  other cities), weather in Pakistan's major cities, and new technology in Pakistan. Headlines tagged [Sports],
+  [Fuel prices], [Restaurants], [Weather] or [Technology] come from these. When several are available, include
+  at least one poster for each of these topics that has a fresh story, and fill the rest with current affairs.
+- Skip celebrity, crime and gossip, and anything you cannot state neutrally.
 - If several outlets report the same story, merge them into one poster and list every id.
 - Do NOT choose a story that is already covered by an earlier poster (list below), even when a new outlet
   reports it with different words. Only a clearly NEW development (a decision, a ruling, a new figure)
@@ -89,11 +94,12 @@ Return ONLY a JSON array with exactly {n} objects, each with these keys:
   "headline":    max 90 characters, factual, no clickbait
   "highlight":   2-4 consecutive words copied EXACTLY from your headline
   "summary":     max 230 characters, in your own words
-  "why":         max 130 characters: why it matters for CSS/PMS aspirants
+  "why":         max 130 characters: why it matters for CSS/PMS aspirants (sports, fuel, restaurant, weather, tech: why readers care)
   "syllabus":    1-3 items copied exactly from TOPICS
   "source":      outlet names of the ids used, comma separated
   "category":    one of: pakistan-affairs, international-affairs, politics-governance, economy, geopolitics,
-                 security-defence, science-technology, climate-environment, education
+                 security-defence, science-technology, climate-environment, education,
+                 sports, fuel-prices, food-dining, weather
   "breaking":    true only if the source text itself calls the news breaking or just happened, else false
   "key_points":  2-3 short facts (max 110 characters each), taken only from the headline/teaser text
   "body":        max 450 characters of Markdown for the story page: 1-2 short paragraphs using only facts
