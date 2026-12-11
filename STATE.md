@@ -12,6 +12,9 @@ Last updated: 2026-12-11 (new topics for both brands: sports, fuel prices, resta
 ## Extra topics (11 Dec, client): Sports, Fuel prices, Restaurants (new/branches), Weather, New tech in Pakistan
 - `config/sources.yaml`: `query:` sources (Google News search, outlet read from result), `section:` tag shown to the editor as `[Sports]` etc.,
   per-source `max_age_hours`, `hide_source: true` (Startup Pakistan: its name never appears on the poster/story; fallback "Local reports").
+- Photos: sports/tech use outlet feeds with own photos (Tribune, BBC Sport via full_size 976px, ARY, Dawn Sport, ProPakistani, Tribune Tech); 4 new topic-desk designs
+  (sports-arena, fuel-board, weather-sky, menu-card; catalog `exclusive: true` = only their own category; TPF gets them via port_pi.py, blue/day variant only).
+  Editor prompt gets a REQUIRED line (ids per section). Local test 11 Dec: design approved by client; production test next.
 - New categories sports, fuel-prices, food-dining, weather (story.py, ai_editor prompt, catalog, instagram hashtags). One pipeline feeds both PI and TPF.
 
 ## Worker (`cloudflare/worker/`, https://pakimtehan-posters.<subdomain>.workers.dev)

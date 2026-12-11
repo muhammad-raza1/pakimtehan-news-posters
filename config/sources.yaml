@@ -37,16 +37,22 @@ sources:
   - {name: Dunya News,                                                                                      site: dunyanews.tv, own_images: true}
   - {name: Express News,                 rss: "https://www.express.pk/feed/",                              site: express.pk,  own_images: true, lang: ur}
   - {name: Startup Pakistan,             rss: "https://startuppakistan.com.pk/feed/",                site: startuppakistan.com.pk, hide_source: true}
-  - {name: ProPakistani,                 rss: "https://propakistani.pk/feed/",                            site: propakistani.pk, section: Technology}
-  - {name: Dawn Sport,                   rss: "https://www.dawn.com/feeds/sport",                          site: dawn.com, section: Sports}
+  - {name: ProPakistani,                 rss: "https://propakistani.pk/feed/",                            site: propakistani.pk, section: Technology, own_images: true}
+  - {name: Dawn Sport,                   rss: "https://www.dawn.com/feeds/sport",                          site: dawn.com, section: Sports, own_images: true}
   - {name: "Sports: cricket",            query: "Pakistan cricket",                                       section: Sports}
-  - {name: "Sports: football",           query: "football Premier League OR Champions League OR World Cup", section: Sports}
-  - {name: "Sports: tennis",             query: "tennis ATP OR WTA OR Grand Slam",                        section: Sports}
-  - {name: "Sports: major events",       query: "Olympics OR Formula 1 OR hockey Pakistan",               section: Sports}
+  - {name: "Sports: major events",       query: "Olympics OR Formula 1 OR hockey OR PSL OR World Cup",     section: Sports}
+  - {name: Tribune Sports,               rss: "https://tribune.com.pk/feed/sports",                   site: tribune.com.pk, section: Sports, own_images: true}
+  - {name: BBC Sport (football),         rss: "https://feeds.bbci.co.uk/sport/football/rss.xml",           site: bbc.com/sport, section: Sports, own_images: true}
+  - {name: BBC Sport (cricket),          rss: "https://feeds.bbci.co.uk/sport/cricket/rss.xml",            site: bbc.com/sport, section: Sports, own_images: true}
+  - {name: BBC Sport (tennis),           rss: "https://feeds.bbci.co.uk/sport/tennis/rss.xml",             site: bbc.com/sport, section: Sports, own_images: true}
+  - {name: ARY Sports,                   rss: "https://arynews.tv/category/sports/feed/",                 site: arynews.tv, section: Sports, own_images: true}
+  - {name: Tribune Tech,                 rss: "https://tribune.com.pk/feed/technology",                   site: tribune.com.pk, section: Technology, own_images: true}
   - {name: "Fuel prices",                query: "petrol price Pakistan",                                  section: Fuel prices}
   - {name: "Fuel prices (diesel)",       query: "diesel price Pakistan per litre",                        section: Fuel prices}
-  - {name: "New restaurants",            query: "new restaurant Multan OR Karachi OR Islamabad",         section: Restaurants, max_age_hours: 96}
-  - {name: "Restaurant branches",        query: "restaurant new branch Pakistan",                         section: Restaurants, max_age_hours: 96}
+  - {name: "New restaurants (Multan)", query: "new restaurant opens Multan",                       section: Restaurants, max_age_hours: 96}
+  - {name: "New restaurants (Karachi)", query: "new restaurant opens Karachi",                       section: Restaurants, max_age_hours: 96}
+  - {name: "New restaurants (Islamabad)", query: "new restaurant opens Islamabad",                       section: Restaurants, max_age_hours: 96}
+  - {name: "Restaurant branches",        query: "restaurant opens new branch Lahore OR Karachi OR Islamabad OR Multan OR Rawalpindi OR Faisalabad", section: Restaurants, max_age_hours: 96}
   - {name: "Weather",                    query: "Pakistan weather forecast Karachi Lahore Islamabad",     section: Weather}
   - {name: "Weather (alerts)",           query: "PMD weather alert Pakistan rain OR heatwave OR fog OR cold", section: Weather}
   - {name: "New tech in Pakistan",       query: "Pakistan tech startup OR launch OR AI",                   section: Technology, max_age_hours: 48}

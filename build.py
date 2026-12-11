@@ -48,8 +48,14 @@ def cmd_fetch():
     lines = [f"{i} | {it['source']} | {it['title']} | {it['summary'][:220]}" + (f" | [{it['section']}]" if it.get("section") else "") for i, it in enumerate(items)]
     cap = cfg["settings"].get("posters_per_run", cfg["settings"].get("posters_per_day", 15))
     want = min(cap, max(3, len(items) // 3))  # about one poster per three unseen headlines (outlets repeat stories)
+    by_section = {}
+    for i, it in enumerate(items):
+        if it.get("section"):
+            by_section.setdefault(it["section"], []).append(i)
+    required = "; ".join(f"{sec}: ids {', '.join(map(str, ids[:6]))}" for sec, ids in by_section.items())
     (WORK / "headlines.txt").write_text(
         f"TOPICS: {', '.join(cfg['topics'])}\nPOSTERS WANTED: {want}\n"
+        + (f"REQUIRED (one poster for the best story of each, drawn from these ids): {required}\n" if required else "")
         + ("NOTE: headlines from Express News are in Urdu. Translate them faithfully into English and add nothing "
            "that is not in the headline or teaser.\n" if any(it.get("lang") == "ur" for it in items) else "")
         + "\n"

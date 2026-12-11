@@ -1,0 +1,37 @@
+{% extends "_layout.html" %}
+{# Fuel prices: a petrol-station price board. The figure sits in a lit display panel. Needs p.stat {value, label}. Themes: blue, navy. #}
+{% block style %}
+body { background: #1d4ed8; }
+.poster { background: linear-gradient(180deg, #2563eb 0, #1d4ed8 100%); color: #fff; padding: 56px 60px 0; }
+[data-theme="navy"] .poster, body[data-theme="navy"] { background: linear-gradient(180deg, #10204a 0, #0b1530 100%); }
+.top { display: flex; justify-content: space-between; align-items: center; font: 700 20px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.top img { height: 50px; }
+.kick { margin-top: 36px; display: inline-flex; align-items: center; gap: 14px; padding: 12px 20px; background: #fff; color: #1d4ed8; font: 700 21px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+[data-theme="navy"] .kick { color: #0b1530; }
+.board { margin-top: 28px; background: #030a1a; border-radius: 22px; padding: 30px 36px 26px; box-shadow: 0 0 0 10px rgba(255,255,255,.14), 0 24px 50px rgba(3,10,26,.4); }
+.board .label { display: flex; justify-content: space-between; font: 700 20px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #93b4ff; }
+.board .label i { font-style: normal; color: #fff; opacity: .7; }
+.digits { margin-top: 18px; padding: 8px 0 0; font: 400 {{ 300 if p.stat.value|length <= 5 else (230 if p.stat.value|length <= 7 else (170 if p.stat.value|length <= 10 else 130)) }}px/1 var(--display); letter-spacing: .02em; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 28px rgba(147,180,255,.65); }
+.unit { margin-top: 10px; font: 600 30px/1.25 var(--grot); text-transform: uppercase; letter-spacing: .03em; color: #bfdbfe; }
+.card { position: absolute; left: 60px; right: 60px; bottom: 112px; padding: 34px 38px; background: #fff; color: #0b1530; border-radius: 6px; }
+.card h1 { font: 600 52px/1.12 var(--serif-f); letter-spacing: -.01em; height: 235px; text-wrap: balance; }
+.card h1 mark { color: #2563eb; font-style: italic; }
+.card p { margin-top: 18px; font: 400 25px/1.45 var(--grot); opacity: .85; height: 110px; text-wrap: pretty; }
+.foot { position: absolute; left: 60px; right: 60px; bottom: 36px; display: flex; justify-content: space-between; font: 700 19px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+{% endblock %}
+{% block body %}
+<div class="poster grain-light">
+  <div class="top"><img src="{{ root }}/assets/logo-white.png"><span data-field="date">{{ p.date }}</span></div>
+  <span class="kick" data-field="kicker">{{ p.kicker }}</span>
+  <div class="board">
+    <div class="label"><span>Pakistan · price board</span><i>per litre</i></div>
+    <div class="digits">{{ p.stat.value }}</div>
+    <div class="unit">{{ p.stat.label }}</div>
+  </div>
+  <div class="card" data-field="headline">
+    <h1 data-fit="box" data-min="34">{{ p.headline_html }}</h1>
+    <p data-field="summary" data-fit="box" data-min="19">{{ p.summary }}</p>
+  </div>
+  <div class="foot"><span data-field="source">{{ p.source }}</span><span>pakimtehan.com</span></div>
+</div>
+{% endblock %}

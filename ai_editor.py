@@ -76,7 +76,8 @@ Choosing stories:
   major sport), fuel prices in Pakistan, new restaurants and new restaurant branches (Multan, Karachi, Islamabad and
   other cities), weather in Pakistan's major cities, and new technology in Pakistan. Headlines tagged [Sports],
   [Fuel prices], [Restaurants], [Weather] or [Technology] come from these. When several are available, include
-  at least one poster for each of these topics that has a fresh story, and fill the rest with current affairs.
+  at least one poster for each of these topics that has a fresh story (the REQUIRED line under TOPICS lists the
+  ids), and fill the rest with current affairs. A batch that leaves out a listed topic is wrong.
 - Skip celebrity, crime and gossip, and anything you cannot state neutrally.
 - If several outlets report the same story, merge them into one poster and list every id.
 - Do NOT choose a story that is already covered by an earlier poster (list below), even when a new outlet
@@ -100,6 +101,8 @@ Return ONLY a JSON array with exactly {n} objects, each with these keys:
   "category":    one of: pakistan-affairs, international-affairs, politics-governance, economy, geopolitics,
                  security-defence, science-technology, climate-environment, education,
                  sports, fuel-prices, food-dining, weather
+                 (weather forecasts and alerts are "weather", not climate-environment; petrol/diesel/gas prices are
+                 "fuel-prices"; restaurant news is "food-dining"; matches and players are "sports")
   "breaking":    true only if the source text itself calls the news breaking or just happened, else false
   "key_points":  2-3 short facts (max 110 characters each), taken only from the headline/teaser text
   "body":        max 450 characters of Markdown for the story page: 1-2 short paragraphs using only facts
@@ -115,7 +118,10 @@ Return ONLY a JSON array with exactly {n} objects, each with these keys:
                  "" unless the text contains such a direct quotation
   "speaker":     who said it, name and role as in the text, max 60 characters; "" if no quote
   "image_query": 1-2 words naming a concrete, commonly photographed object or place
-                 (e.g. "oil tanker", "Islamabad", "solar panels"); never a person's name or an event
+                 (e.g. "oil tanker", "Islamabad", "solar panels"); never a person's name or an event.
+                 Sports: the sport and setting ("cricket stadium", "football match", "tennis court"), never a shop or
+                 equipment. Fuel: "petrol pump". Weather: the condition and city ("rain Karachi", "fog Lahore").
+                 Restaurants: "restaurant dining" or the dish. Technology: "smartphone", "data center", "startup office".
 
 Every poster is fact-checked against the sources afterwards and REJECTED if it states anything they do not say
 (a number, name, date, place, cause or claim). When unsure, leave it out.

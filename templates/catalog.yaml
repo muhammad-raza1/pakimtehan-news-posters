@@ -17,21 +17,21 @@ templates:
   - {id: navy-card,      layout: navy-card,      label: "Blue card (photo)",  family: general,  photo: required, categories: [pakistan-affairs, economy, politics-governance, international-affairs], tones: [serious, analytical, explainer], chars: [30, 100]}
   - {id: editorial,      layout: editorial,      label: "Editorial",           family: general,  photo: optional, categories: [politics-governance, economy, education, pakistan-affairs], tones: [analytical, explainer, serious], chars: [30, 110]}
   - {id: newspaper,      layout: newspaper,      label: "Newspaper",           family: politics, photo: optional, categories: [politics-governance, pakistan-affairs, international-affairs], tones: [serious, analytical, statement], chars: [30, 110]}
-  - {id: typographic,    layout: typographic,    label: "Bold blue (no photo)",family: general,  photo: none,     categories: [sports, fuel-prices, food-dining, weather, economy, geopolitics, science-technology, pakistan-affairs], tones: [serious, analytical, explainer], chars: [30, 110]}
+  - {id: typographic,    layout: typographic,    label: "Bold blue (no photo)",family: general,  photo: none,     categories: [economy, geopolitics, science-technology, pakistan-affairs], tones: [serious, analytical, explainer], chars: [30, 110]}
   - {id: impact,         layout: impact,         label: "Light cover (no photo)", family: general, photo: none,    categories: [economy, politics-governance, education, pakistan-affairs], tones: [analytical, explainer, serious], chars: [30, 100]}
   - {id: brief-light,    layout: brief-light,    label: "Light brief (photo)", family: general,  photo: required, categories: [education, economy, pakistan-affairs, climate-environment], tones: [explainer, hopeful, analytical], chars: [30, 100]}
 
   # ---- breaking / urgent -----------------------------------------------------------------------------------------
   - {id: bold-navy,   layout: bold-type, theme: navy,   label: "Bold navy",  family: breaking, photo: optional, categories: [security-defence, geopolitics, international-affairs, politics-governance], tones: [urgent, serious, solemn], chars: [24, 80]}
   - {id: bold-blue,   layout: bold-type, theme: blue,   label: "Bold blue",    family: breaking, photo: optional, categories: [security-defence, geopolitics, pakistan-affairs, politics-governance], tones: [urgent], chars: [24, 80]}
-  - {id: bold-ice, layout: bold-type, theme: ice, label: "Bold light",   family: breaking, photo: optional, categories: [sports, fuel-prices, food-dining, weather, science-technology, economy, international-affairs, geopolitics], tones: [urgent, analytical, serious], chars: [24, 80]}
+  - {id: bold-ice, layout: bold-type, theme: ice, label: "Bold light",   family: breaking, photo: optional, categories: [science-technology, economy, international-affairs, geopolitics], tones: [urgent, analytical, serious], chars: [24, 80]}
 
   # ---- politics and governance -----------------------------------------------------------------------------------
   - {id: statement-ice, layout: statement-photo, theme: ice, label: "Statement (light)", family: politics, photo: required, categories: [politics-governance, pakistan-affairs, international-affairs, geopolitics], tones: [statement, serious, analytical], chars: [30, 100]}
   - {id: statement-navy,   layout: statement-photo, theme: navy,   label: "Statement (navy)",  family: politics, photo: required, categories: [politics-governance, security-defence, geopolitics], tones: [statement, serious, solemn, urgent], chars: [30, 100]}
 
   # ---- economy and data ------------------------------------------------------------------------------------------
-  - {id: data-blue,  layout: data-hero, theme: blue,  label: "Big number (blue)",  family: economy, photo: none, needs: [stat], categories: [sports, fuel-prices, food-dining, weather, economy, science-technology, climate-environment, pakistan-affairs], tones: [data, analytical, hopeful], chars: [30, 95]}
+  - {id: data-blue,  layout: data-hero, theme: blue,  label: "Big number (blue)",  family: economy, photo: none, needs: [stat], categories: [economy, science-technology, climate-environment, pakistan-affairs], tones: [data, analytical, hopeful], chars: [30, 95]}
   - {id: data-navy,   layout: data-hero, theme: navy,   label: "Big number (navy)",  family: economy, photo: none, needs: [stat], categories: [economy, security-defence, geopolitics, international-affairs], tones: [data, serious, urgent], chars: [30, 95]}
   - {id: data-ice, layout: data-hero, theme: ice, label: "Big number (light)", family: economy, photo: none, needs: [stat], categories: [economy, education, politics-governance, pakistan-affairs], tones: [data, explainer, analytical], chars: [30, 95]}
 
@@ -57,15 +57,25 @@ templates:
   - {id: solemn-dusk, layout: solemn-serif, theme: dusk, label: "Solemn", family: security, photo: required, categories: [security-defence, geopolitics, international-affairs, pakistan-affairs], tones: [solemn, serious, hopeful], chars: [10, 42]}
 
   # ---- science and technology ------------------------------------------------------------------------------------
-  - {id: tech-blue, photo_heavy: true,  layout: tech-highlight, theme: blue,  label: "Tech (blue)",   family: science-tech, photo: optional, categories: [sports, fuel-prices, food-dining, weather, science-technology, economy, education, geopolitics], tones: [analytical, explainer, hopeful, urgent], chars: [30, 95]}
+  - {id: tech-blue, photo_heavy: true,  layout: tech-highlight, theme: blue,  label: "Tech (blue)",   family: science-tech, photo: optional, categories: [science-technology, economy, education, geopolitics], tones: [analytical, explainer, hopeful, urgent], chars: [30, 95]}
   - {id: tech-navy, photo_heavy: true, layout: tech-highlight, theme: navy, label: "Tech (navy)", family: science-tech, photo: optional, categories: [science-technology, climate-environment, education, international-affairs], tones: [analytical, explainer, hopeful], chars: [30, 95]}
   - {id: circle-navy, photo_heavy: true, layout: dark-circle, theme: navy, label: "Explainer circle (navy)", family: science-tech, photo: optional, categories: [science-technology, climate-environment, economy, education], tones: [explainer, analytical, hopeful], chars: [25, 70]}
   - {id: circle-deep, photo_heavy: true,  layout: dark-circle, theme: deep,  label: "Explainer circle (deep blue)", family: science-tech, photo: optional, categories: [science-technology, geopolitics, security-defence, politics-governance], tones: [analytical, serious, explainer], chars: [25, 70]}
 
   # ---- climate and environment -----------------------------------------------------------------------------------
-  - {id: notebook-ice, photo_heavy: true, layout: notebook-grid, theme: ice, label: "Notebook (light)", family: climate, photo: optional, categories: [sports, fuel-prices, food-dining, weather, climate-environment, education, science-technology, pakistan-affairs], tones: [hopeful, explainer, analytical], chars: [20, 60]}
+  - {id: notebook-ice, photo_heavy: true, layout: notebook-grid, theme: ice, label: "Notebook (light)", family: climate, photo: optional, categories: [climate-environment, education, science-technology, pakistan-affairs], tones: [hopeful, explainer, analytical], chars: [20, 60]}
   - {id: notebook-sky, photo_heavy: true, layout: notebook-grid, theme: sky, label: "Notebook (sky)", family: climate, photo: optional, categories: [climate-environment, economy, science-technology, international-affairs], tones: [explainer, analytical, serious], chars: [20, 60]}
 
   # ---- society and human interest --------------------------------------------------------------------------------
   - {id: stat-blue,  layout: stat-column, theme: blue, label: "Photo and facts", family: society, photo: required, categories: [pakistan-affairs, education, climate-environment, economy, security-defence], tones: [data, serious, hopeful, solemn], chars: [25, 70]}
   - {id: human-ice,  layout: human-story, theme: ice,  label: "Human story",     family: society, photo: required, categories: [education, pakistan-affairs, climate-environment, politics-governance], tones: [hopeful, solemn, explainer, serious], chars: [25, 75]}
+
+  # ---- topic desks: sports, fuel prices, weather, restaurants (added 11 Dec) ---------------------------------------
+  - {id: sports-blue,   layout: sports-arena, theme: blue, label: "Sports (blue)",  family: sports,  photo: required, categories: [sports], tones: [urgent, serious, hopeful, analytical, data], chars: [24, 80], exclusive: true}
+  - {id: sports-navy,   layout: sports-arena, theme: navy, label: "Sports (navy)",  family: sports,  photo: required, categories: [sports], tones: [urgent, serious, hopeful, analytical, data], chars: [24, 80], exclusive: true}
+  - {id: fuel-blue,     layout: fuel-board,   theme: blue, label: "Fuel price board (blue)", family: fuel, photo: none, needs: [stat], categories: [fuel-prices], tones: [data, analytical, serious, urgent], chars: [30, 95], exclusive: true}
+  - {id: fuel-navy,     layout: fuel-board,   theme: navy, label: "Fuel price board (navy)", family: fuel, photo: none, needs: [stat], categories: [fuel-prices], tones: [data, analytical, serious, urgent], chars: [30, 95], exclusive: true}
+  - {id: weather-day,   layout: weather-sky,  theme: ice,  label: "Weather (day)",   family: weather, photo: none, categories: [weather], tones: [explainer, analytical, serious, urgent, hopeful], chars: [30, 95], exclusive: true}
+  - {id: weather-night, layout: weather-sky,  theme: navy, label: "Weather (night)", family: weather, photo: none, categories: [weather], tones: [explainer, analytical, serious, urgent, hopeful], chars: [30, 95], exclusive: true}
+  - {id: menu-ice,      layout: menu-card,    theme: ice,  label: "Restaurant menu (light)", family: food, photo: required, categories: [food-dining], tones: [hopeful, explainer, analytical, serious], chars: [30, 90], exclusive: true}
+  - {id: menu-navy,     layout: menu-card,    theme: navy, label: "Restaurant menu (navy)",  family: food, photo: required, categories: [food-dining], tones: [hopeful, explainer, analytical, serious], chars: [30, 90], exclusive: true}

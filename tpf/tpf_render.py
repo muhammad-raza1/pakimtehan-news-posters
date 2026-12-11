@@ -41,7 +41,8 @@ SHORT_ONLY = {"tpf-ticker": 90, "tpf-minimal": 110, "tpf-type": 140}
 # quote cards (tpf-quote-solemn replaces them), explainer circles, the light statement, the old newspaper (tpf-gazette replaces it).
 PI_SKIP = {"quote-blue", "quote-navy", "circle-navy", "circle-deep", "newspaper",
            "bold-navy", "bold-ice", "statement-ice", "data-navy", "data-ice", "notes-sky", "notes-blue",
-           "cover-navy", "dossier-ice", "tech-blue", "notebook-sky"}
+           "cover-navy", "dossier-ice", "tech-blue", "notebook-sky",
+           "sports-navy", "fuel-navy", "weather-night", "menu-navy"}
 PI = {f"tpf-pi-{t['id']}": t for t in
       yaml.safe_load((ROOT / "templates" / "catalog.yaml").read_text(encoding="utf-8"))["templates"] if t["id"] not in PI_SKIP}
 for _id, _t in PI.items():
@@ -119,7 +120,11 @@ def choose_look(p, has_photo, used=None, recent=(), rng=None):
         for part, v in zip(("layout", "skin", "font"), k.split("|")):
             age[(part, v)] = age.get((part, v), 0) + w
     have = _has(p, has_photo)
-    layouts = [t for t in DESIGNS if fits(t, p, has_photo)] or ["tpf-light"]
+    layouts = [t for t in DESIGNS if fits(t, p, has_photo)]
+    # topic-desk designs (sports, fuel, weather, restaurants) carry only their own topic, and always win it
+    layouts = [t for t in layouts if not (t in PI and PI[t].get("exclusive") and p.get("category") not in PI[t]["categories"])]
+    own = [t for t in layouts if t in PI and PI[t].get("exclusive")]
+    layouts = own or layouts or ["tpf-light"]
 
     def score(part, v, bonus=0.0):
         return used[f"{part}:{v}"] * 10 + 3 * age.get((part, v), 0) - bonus + rng.random() * 0.8

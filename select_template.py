@@ -39,6 +39,8 @@ def eligible(entry, p, has_photo):
         return False
     if "quote" in entry.get("needs", []) and not p.get("quote"):
         return False
+    if entry.get("exclusive") and p.get("category") not in entry.get("categories", []):
+        return False   # sports / fuel / weather / restaurant designs only ever carry their own topic
     return True
 
 
@@ -46,7 +48,7 @@ def score(entry, p, has_photo, in_batch, recent):
     s = 0.0
     tone = p.get("tone") if p.get("tone") in TONES else default_tone(p)
     if p.get("category") in entry.get("categories", []):
-        s += 3
+        s += 3 + (4 if entry.get("exclusive") else 0)   # a topic desk's own design wins its stories
     if tone in entry.get("tones", []):
         s += 3
     if p.get("breaking") and entry.get("family") == "breaking":

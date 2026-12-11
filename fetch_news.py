@@ -60,7 +60,8 @@ def _og_image(link, site):
 
 def full_size(url):
     """Many CMSs link a thumbnail like name-600x450.webp; the same name without the size is the original."""
-    return re.sub(r"-\d{3,4}x\d{3,4}(?=\.\w+(\?|$))", "", url or "")
+    url = re.sub(r"/standard/\d{2,4}/", "/standard/976/", url or "")   # BBC: the feed gives a 240 px thumbnail
+    return re.sub(r"-\d{3,4}x\d{3,4}(?=\.\w+(\?|$))", "", url)
 
 
 def google_news_url(site):
