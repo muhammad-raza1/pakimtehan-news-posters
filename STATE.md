@@ -68,6 +68,7 @@ Last updated: 2026-12-11 (new topics for both brands: sports, fuel prices, resta
   models are allowed (code refuses others). Secret ZAI_API_KEY (must be set in GitHub). Thinking is OFF for writing (else it returns nothing)
   and ON for fact-check. 429/1305 = "overloaded" (random, retried), NOT quota. No official monthly cap is published; check z.ai/manage-apikey/rate-limits.
 
+- Token Harbor (12 Dec): FREE models only (`:free`, never billed, rolling 7-day allowance; code refuses non-free). Text `tokenharbor:mimo-v2.5:free` then `deepseek-v4.1-flash:free`; vision `mimo-v2.5:free` then `muse-ember-1.1:free` (all tested with images). Secret TOKENHARBOR_API_KEY set in GitHub.
 - Groq free backup (17 Nov): text `groq:openai/gpt-oss-120b`, vision `groq:qwen/qwen3.8-27b`, secret GROQ_API_KEY (must be set in GitHub). Limits seen in
   headers: 1,000 requests/day, but only ~8,000 tokens/MIN (7,000 input for vision), so the writer sends Groq a short list (4 posters), the fact-check one poster per
   request, and photo calls are paced 13 s apart. Used as a fallback, not the main writer.

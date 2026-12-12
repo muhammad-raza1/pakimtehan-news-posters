@@ -11,7 +11,7 @@ kills the run:
     gemini:gemini-3.6-flash, gemini:gemini-3.5-flash-lite,
     nvidia:nvidia/nemotron-3-ultra-550b-a55b, openrouter:nvidia/nemotron-3-ultra-550b-a55b:free,
     cloudflare:@cf/google/gemma-4-26b-a4b-it
-Keys come from the environment only: GEMINI_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY,
+Keys come from the environment only: GEMINI_API_KEY, TOKENHARBOR_API_KEY (free ':free' models only), NVIDIA_API_KEY, OPENROUTER_API_KEY,
 CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN.
 """
 import base64
@@ -47,7 +47,15 @@ ZAI_VISION = "glm-4.6v-flash"
 GROQ_TEXT = "openai/gpt-oss-120b"
 GROQ_VISION = "qwen/qwen3.8-27b"
 
+# Token Harbor: ONLY ':free' models ($0, rolling 7-day allowance, never billed). All four accept images.
+# MiMo V2.5 is the strongest free one; Muse Ember and DeepSeek V4.1 Flash are its fallbacks.
+TH_TEXT = "mimo-v2.5:free"
+TH_TEXT2 = "deepseek-v4.1-flash:free"
+TH_VISION = "mimo-v2.5:free"
+TH_VISION2 = "muse-ember-1.1:free"
+
 OPENAI_COMPAT = {
+    "tokenharbor": ("https://tokenharbor.ai/v1", "TOKENHARBOR_API_KEY", {}),
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", {}),
     "zai": ("https://api.z.ai/api/paas/v4", "ZAI_API_KEY", {}),
     "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", {}),
@@ -55,13 +63,13 @@ OPENAI_COMPAT = {
                    {"HTTP-Referer": "https://pakimtehan.com", "X-Title": "Pak Imtehan posters"}),
 }
 
-DEFAULT_PROVIDERS = (f"gemini:gemini-3.6-flash,gemini:gemini-3.5-flash-lite,zai:{ZAI_TEXT},groq:{GROQ_TEXT},"
+DEFAULT_PROVIDERS = (f"gemini:gemini-3.6-flash,tokenharbor:{TH_TEXT},gemini:gemini-3.5-flash-lite,tokenharbor:{TH_TEXT2},zai:{ZAI_TEXT},groq:{GROQ_TEXT},"
                      f"nvidia:{NVIDIA_TEXT},nvidia:{NVIDIA_VISION},"
                      f"openrouter:{OPENROUTER_TEXT},"
                      f"cloudflare:@cf/google/gemma-4-26b-a4b-it")
 # Photo picks: Flash-Lite first. In the 13 Nov run 3.6 Flash returned 429/timeouts on 13 of 15 picks
 # and spent ~980 thinking tokens on each a/b/c answer; Flash-Lite answered every one in seconds.
-VISION_PROVIDERS = (f"gemini:gemini-3.5-flash-lite,groq:{GROQ_VISION},gemini:gemini-3.6-flash,zai:{ZAI_VISION},"
+VISION_PROVIDERS = (f"gemini:gemini-3.5-flash-lite,tokenharbor:{TH_VISION},groq:{GROQ_VISION},gemini:gemini-3.6-flash,tokenharbor:{TH_VISION2},zai:{ZAI_VISION},"
                     f"nvidia:{NVIDIA_VISION},openrouter:{OPENROUTER_VISION}")
 
 EDITOR_PROMPT = """You are the current-affairs editor for Pak Imtehan (pakimtehan.com), a CSS/PMS exam
@@ -266,6 +274,13 @@ def _groq(model, prompt, think=False, **kw):
     return _openai_compat("groq", model, prompt, extra_body=extra, **kw)
 
 
+def _tokenharbor(model, prompt, **kw):
+    """Token Harbor, free routes only: a paid model id would be billed, so refuse anything without ':free'."""
+    if not model.endswith(":free"):
+        raise RuntimeError(f"{model} is not a ':free' Token Harbor model; refusing to call it")
+    return _openai_compat("tokenharbor", model, prompt, **kw)
+
+
 def _zai(model, prompt, think=False, **kw):
     """Z.ai (GLM), free Flash models only: 1 request at a time, so MIN_GAP paces it.
     Thinking is OFF unless asked for: with it on, GLM spends most of max_tokens reasoning and can return nothing."""
@@ -299,7 +314,8 @@ def call(spec, prompt, **kw):
     if kind not in ("zai", "groq"):
         kw.pop("think", None)  # only Z.ai and Groq (gpt-oss) have a thinking switch
     fn = {"gemini": _gemini, "cloudflare": _cloudflare,
-          "nvidia": _nvidia, "openrouter": _openrouter, "zai": _zai, "groq": _groq}[kind]
+          "nvidia": _nvidia, "openrouter": _openrouter, "zai": _zai, "groq": _groq,
+          "tokenharbor": _tokenharbor}[kind]
     for attempt in range(3):
         _pace(spec)
         try:
